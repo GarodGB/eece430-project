@@ -58,6 +58,54 @@ class MedicineSearchTests(TestCase):
             response.data[0]["name"], "Panadol 500mg"
         )
 
+    def test_pos_search_counts_only_scoped_sellable_stock_and_keeps_zero_stock(self):
+        from datetime import date, timedelta
+        from inventory.models import MedicineReservation, Stock
+
+        other = Pharmacy.objects.create(name='Other pharmacy')
+        today = date.today()
+        for pharmacy, medicine, quantity, expiry in (
+            (self.pharmacy, self.panadol, 7, today),
+            (self.pharmacy, self.panadol, 4, today + timedelta(days=1)),
+            (self.pharmacy, self.panadol, 50, today - timedelta(days=1)),
+            (other, self.panadol, 99, today),
+            (other, self.brufen, 30, today),
+        ):
+            Stock.objects.create(pharmacy=pharmacy, medicine=medicine, quantity=quantity, expiry_date=expiry)
+        MedicineReservation.objects.create(pharmacy=self.pharmacy, medicine=self.panadol, quantity=3,
+                                           customer_name='Test hold')
+        MedicineReservation.objects.create(pharmacy=other, medicine=self.panadol, quantity=10,
+                                           customer_name='Other hold')
+        url = '/api/pos/medicines/'
+        result, = self.client.get(url, {'search': 'pAnAdOl'}).data
+        self.assertEqual((result['id'], result['barcode'], result['available_to_sell']),
+                         (self.panadol.pk, self.panadol.barcode, 8))
+        self.assertEqual(self.client.get(url, {'search': self.brufen.barcode}).data, [])
+        Stock.objects.create(pharmacy=self.pharmacy, medicine=self.brufen, quantity=20,
+                             expiry_date=today - timedelta(days=1))
+        result, = self.client.get(url, {'search': self.brufen.barcode}).data
+        self.assertEqual(result['available_to_sell'], 0)
+        self.assertEqual(APIClient().get(url).status_code, 401)
+
+    def test_catalog_link_is_explicit_and_unlinked_sale_quantity_is_unknown(self):
+        from datetime import date
+        from assistant.models import CatalogProduct
+        from inventory.models import Stock
+
+        product = CatalogProduct.objects.create(key='test-actos', identity='test-actos', kind='sourced',
+                                                name='ACTOS', strength='15mg')
+        url = '/api/pos/medicines/'
+        payload = self.client.get('/api/assistant/catalog/', {'q': 'actos'}).data
+        self.assertFalse(payload['results'][0]['inventory_linked'])
+        self.assertIsNone(self.client.get('/api/assistant/catalog/test-actos/').data['product']['available_to_sell'])
+        self.assertEqual(self.client.get(url, {'search': 'actos'}).data, [])
+        linked = CatalogProduct.objects.create(key='test-catalog-alias', identity='test-catalog-alias', kind='sourced',
+                                               name='Labelled alias', medicine=self.panadol)
+        Stock.objects.create(pharmacy=self.pharmacy, medicine=self.panadol, quantity=2, expiry_date=date.today())
+        result, = self.client.get(url, {'search': linked.name}).data
+        self.assertEqual((result['id'], result['available_to_sell']), (self.panadol.pk, 2))
+        self.assertIsNone(product.medicine_id)
+
     # Test 2: Search by generic name
     def test_search_by_generic_name(self):
         response = self.client.get(

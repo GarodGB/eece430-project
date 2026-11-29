@@ -12,7 +12,7 @@ from assistant.conversations import active_conversation, conversation_detail
 from assistant.views import catalog_product, catalog_search
 from finder.views import nearby_availability
 from insurance.views import daman_overview, daman_statement_detail, daman_statements, mark_statement_paid
-from inventory.views import MedicineSearchView, MyStockView
+from inventory.views import MedicineSearchView, MyStockView, POSMedicineSearchView
 from inventory.reservation_api import reservations, release_reservation
 from reports.views import weekly_report
 from sales.views import create_sale
@@ -35,6 +35,7 @@ urlpatterns = [
     path('api/me/', me),
     path('api/pharmacy/sharing/', pharmacy_sharing),
     path('api/medicines/', MedicineSearchView.as_view()),
+    path('api/pos/medicines/', POSMedicineSearchView.as_view()),
     path('api/stock/', MyStockView.as_view()),
     path('api/reservations/', reservations),
     path('api/reservations/<int:reservation_id>/release/', release_reservation),

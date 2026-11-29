@@ -55,8 +55,9 @@ test('search and Finder use their actual distinct query parameters', async t => 
   t.mock.method(globalThis, 'fetch', async url => { calls.push(url); return reply([]) })
   const api = createApi('mock-token', () => {})
   await api.medicines('A & B')
+  await api.posMedicines('A & B')
   await api.finder('00123')
-  assert.deepEqual(calls, ['/api/medicines/?search=A%20%26%20B', '/api/finder/?q=00123'])
+  assert.deepEqual(calls, ['/api/medicines/?search=A%20%26%20B', '/api/pos/medicines/?search=A%20%26%20B', '/api/finder/?q=00123'])
 })
 
 test('mock checkout sends only the contracted payload and stock can be refreshed afterward', async t => {

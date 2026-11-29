@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { addMedicine, cartTotal, discountPercent, discountedTotal, money, prescriptionItems, priceCents, salePayload } from '../api/cart'
 import { DAMAN_PERCENT, damanSplit } from '../api/daman'
 import ReceiptModal from './ReceiptModal'
@@ -6,6 +6,7 @@ import ReceiptModal from './ReceiptModal'
 export default function PointOfSale({ api, user, onSale }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState(null)
+  const [catalogMatches, setCatalogMatches] = useState([])
   const [cart, setCart] = useState([])
   const [payment, setPayment] = useState('cash')
   const [discount, setDiscount] = useState('')
@@ -24,6 +25,14 @@ export default function PointOfSale({ api, user, onSale }) {
   const saleInFlight = useRef(false)
   useEffect(() => () => searchController.current?.abort(), [])
 
+  const searchInventory = useCallback(async (term, signal) => {
+    const medicines = await api.posMedicines(term, signal)
+    if (medicines.length) return { medicines, catalogMatches: [] }
+    // Catalog matches are informational and never enter the cart.
+    const catalog = await api.catalog('sourced', term, 1, signal).catch(() => null)
+    return { medicines, catalogMatches: catalog?.results || [] }
+  }, [api])
+
   // Search medicines automatically as the user types
   useEffect(() => {
     const term = query.trim()
@@ -40,13 +49,14 @@ export default function PointOfSale({ api, user, onSale }) {
       setSearching(true)
 
       try {
-        const medicines = await api.medicines(
+        const found = await searchInventory(
           term,
           controller.signal
         )
 
         if (!controller.signal.aborted) {
-          setResults(medicines)
+          setResults(found.medicines)
+          setCatalogMatches(found.catalogMatches)
           setError('')
         }
       } catch (failure) {
@@ -68,10 +78,11 @@ export default function PointOfSale({ api, user, onSale }) {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [query, api, selling, uncertain])
+  }, [query, searchInventory, selling, uncertain])
 
 
   function add(medicine) {
+    if (medicine.available_to_sell <= 0) return
     try { setCart(addMedicine(cart, medicine)); setError(''); setNotice('') }
     catch (failure) { setError(failure.message) }
   }
@@ -85,15 +96,18 @@ export default function PointOfSale({ api, user, onSale }) {
     searchController.current = controller
     setSearching(true); setError(''); setNotice(''); setResults(null)
     try {
-      const medicines = await api.medicines(query.trim(), controller.signal)
+      const { medicines, catalogMatches: matches } = await searchInventory(query.trim(), controller.signal)
       if (controller.signal.aborted) return
       const exact = medicines.find(item => item.barcode === query.trim())
-      if (exact) {
+      if (exact && exact.available_to_sell > 0) {
         // Keyboard-wedge scanners submit with Enter, just like manual barcode entry.
         priceCents(exact.price)
         setCart(current => addMedicine(current, exact))
         setQuery(''); setNotice(`${exact.name} added to cart.`)
-      } else setResults(medicines)
+      } else {
+        setResults(medicines)
+        setCatalogMatches(matches)
+      }
     } catch (failure) {
       if (failure.name !== 'AbortError') setError(failure.message)
     } finally {
@@ -158,7 +172,7 @@ export default function PointOfSale({ api, user, onSale }) {
       <button type="button" disabled={locked} onClick={() => { input.current?.focus(); setNotice('Scan into the search field. Press Enter if your scanner does not send it automatically.') }} className="rounded-xl bg-[#19243F] px-5 py-2 text-white">Scan</button>
 
     </form>
-    <p className="mb-5 text-xs text-[#6A7C94]">Use a keyboard barcode scanner or enter a barcode and press Enter. Exact barcode matches are added directly.</p>
+    <p className="mb-5 text-xs text-[#6A7C94]">Search your pharmacy’s inventory. Entering an exact barcode adds the medicine when it has sellable stock.</p>
     {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="mb-4 rounded-xl bg-[#E6F6F6] p-4 text-sm">{notice}</p>}
     {lastReceipt && !receiptOpen && <button type="button" onClick={() => setReceiptOpen(true)} className="mb-4 rounded-lg border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50">View last receipt #{lastReceipt.id}</button>}
@@ -169,11 +183,20 @@ export default function PointOfSale({ api, user, onSale }) {
     </div>}
     {results !== null && <div className="mb-6 space-y-2 rounded-xl border border-slate-200 p-4">
       <h2 className="font-semibold">Medicine search results</h2>
-      {results.length === 0 && <p role="status" className="text-sm text-slate-500">No matching medicines found.</p>}
+      {results.length === 0 && <p role="status" className="text-sm text-slate-500">No matching inventory medicines in your pharmacy.</p>}
       {results.map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 py-3 text-sm">
-        <div><strong>{item.name}</strong><p className="text-[#6A7C94]">{item.generic_name} · {item.barcode} · ${item.price}{item.needs_prescription && ' · Prescription required'}</p></div>
-        <button disabled={locked} onClick={() => add(item)} className="rounded-lg bg-[#0B827B] px-4 py-2 text-white disabled:opacity-50">Add to cart</button>
+        <div><strong>{item.name}</strong><p className="text-[#6A7C94]">{item.generic_name} · {item.barcode} · ${item.price}{item.needs_prescription && ' · Prescription required'}</p>
+          <p>{item.available_to_sell > 0 ? `${item.available_to_sell} available to sell` : 'Out of stock for sale'}</p></div>
+        <button disabled={locked || item.available_to_sell <= 0} onClick={() => add(item)} className="rounded-lg bg-[#0B827B] px-4 py-2 text-white disabled:opacity-50">Add to cart</button>
       </div>)}
+      {catalogMatches.length > 0 && <div className="border-t border-slate-100 pt-3 text-sm">
+        <h3 className="font-semibold">Sourced catalog matches</h3>
+        <ul className="mt-1 space-y-1">
+          {catalogMatches.map(item => <li key={item.key}>
+            {item.name} {item.strength} · {item.inventory_linked ? 'No matching inventory in this pharmacy' : 'Stock availability unknown'}
+          </li>)}
+        </ul>
+      </div>}
     </div>}
     <div className="overflow-x-auto rounded-2xl border border-[#CCCCCC]">
       <table className="w-full min-w-[600px] text-left text-sm">

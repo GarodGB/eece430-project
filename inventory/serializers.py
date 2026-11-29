@@ -12,6 +12,16 @@ class MedicineSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'generic_name', 'barcode', 'price', 'needs_prescription']
 
 
+class POSMedicineSerializer(MedicineSerializer):
+    available_to_sell = serializers.SerializerMethodField()
+
+    class Meta(MedicineSerializer.Meta):
+        fields = [*MedicineSerializer.Meta.fields, 'available_to_sell']
+
+    def get_available_to_sell(self, obj):
+        return sellable_quantity(obj.total_quantity, obj.reserved_quantity)
+
+
 class StockSerializer(serializers.ModelSerializer):
     medicine_name = serializers.CharField(source='medicine.name', read_only=True)
     # Total of all NON-expired batches of this medicine in this pharmacy.

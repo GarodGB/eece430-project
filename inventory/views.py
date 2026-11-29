@@ -1,8 +1,10 @@
 from rest_framework import filters, generics
+from django.db.models import Exists, OuterRef
 
-from .availability import with_availability
+from accounts.permissions import IsPharmacyStaff
+from .availability import with_availability, with_stock_totals
 from .models import Medicine, Stock
-from .serializers import MedicineSerializer, StockSerializer
+from .serializers import MedicineSerializer, POSMedicineSerializer, StockSerializer
 
 
 class MedicineSearchView(generics.ListAPIView):
@@ -10,6 +12,18 @@ class MedicineSearchView(generics.ListAPIView):
     serializer_class = MedicineSerializer
     filter_backends = [filters.SearchFilter]
     search_fields = ['name', 'generic_name', 'barcode']
+
+
+class POSMedicineSearchView(MedicineSearchView):
+    permission_classes = [IsPharmacyStaff]
+    serializer_class = POSMedicineSerializer
+    search_fields = [*MedicineSearchView.search_fields, 'catalog_product__name']
+
+    def get_queryset(self):
+        pharmacy = self.request.user.pharmacy_id
+        batches = Stock.objects.filter(pharmacy_id=pharmacy, medicine_id=OuterRef('pk'))
+        medicines = Medicine.objects.filter(Exists(batches)).order_by('name', 'pk')
+        return with_stock_totals(medicines, pharmacy, OuterRef('pk'))
 
 
 class MyStockView(generics.ListAPIView):

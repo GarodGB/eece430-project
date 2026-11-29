@@ -7,15 +7,19 @@ from .models import MedicineReservation, Stock
 
 
 def with_availability(stocks):
+    return with_stock_totals(stocks, OuterRef('pharmacy_id'), OuterRef('medicine_id'))
+
+
+def with_stock_totals(queryset, pharmacy, medicine):
     valid = Stock.objects.filter(
-        pharmacy_id=OuterRef('pharmacy_id'), medicine_id=OuterRef('medicine_id'),
+        pharmacy_id=pharmacy, medicine_id=medicine,
         expiry_date__gte=date.today(),
     ).values('pharmacy_id', 'medicine_id').annotate(total=Sum('quantity')).values('total')
     held = MedicineReservation.objects.filter(
-        pharmacy_id=OuterRef('pharmacy_id'), medicine_id=OuterRef('medicine_id'),
+        pharmacy_id=pharmacy, medicine_id=medicine,
         status=MedicineReservation.ACTIVE,
     ).values('pharmacy_id', 'medicine_id').annotate(total=Sum('quantity')).values('total')
-    return stocks.annotate(
+    return queryset.annotate(
         total_quantity=Coalesce(Subquery(valid, output_field=IntegerField()), 0),
         reserved_quantity=Coalesce(Subquery(held, output_field=IntegerField()), 0),
     )

@@ -126,6 +126,7 @@ export function createApi(accessToken, onExpired, refreshToken) {
       body: JSON.stringify({ message, kind, ...context }),
     }),
     medicines: (search, signal) => list(`/api/medicines/?search=${encodeURIComponent(search)}`, { signal }),
+    posMedicines: (search, signal) => list(`/api/pos/medicines/?search=${encodeURIComponent(search)}`, { signal }),
     finder: (query, signal) => list(`/api/finder/?q=${encodeURIComponent(query)}`, { signal }),
     weeklyReport: (weeks, signal) => request(`/api/reports/weekly/?weeks=${encodeURIComponent(weeks)}`, { signal }),
     damanOverview: (signal) => request('/api/insurance/daman/', { signal }),

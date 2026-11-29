@@ -61,7 +61,7 @@ def product_data(product, stock):
         'price_date': product.price_date,
         'inventory_linked': bool(product.medicine_id),
         'stocked': stocked,
-        'available_to_sell': stock.get(product.medicine_id, 0),
+        'available_to_sell': stock.get(product.medicine_id, 0) if product.medicine_id else None,
         'simulated_available': product.demo_quantity if demo else None,
     }
 
@@ -179,7 +179,8 @@ def catalog_search(request):
     return Response({
         'results': [
             {'key': product.key, 'name': product.name, 'strength': product.strength,
-             'form': product.form, 'pack_quantity': product.pack_quantity, 'pack_unit': product.pack_unit}
+             'form': product.form, 'pack_quantity': product.pack_quantity, 'pack_unit': product.pack_unit,
+             'inventory_linked': bool(product.medicine_id)}
             for product in rows[:25]
         ],
         'has_more': len(rows) > 25,
