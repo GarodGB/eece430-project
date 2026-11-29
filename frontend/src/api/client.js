@@ -1,3 +1,4 @@
+import { sharingPayload } from './sharing.js'
 import { assistantProductPath } from './assistant.js'
 
 export class ApiError extends Error {
@@ -128,6 +129,8 @@ export function createApi(accessToken, onExpired, refreshToken) {
     medicines: (search, signal) => list(`/api/medicines/?search=${encodeURIComponent(search)}`, { signal }),
     posMedicines: (search, signal) => list(`/api/pos/medicines/?search=${encodeURIComponent(search)}`, { signal }),
     finder: (query, signal) => list(`/api/finder/?q=${encodeURIComponent(query)}`, { signal }),
+    sharingStatus: (signal) => request('/api/pharmacy/sharing/', { signal }),
+    setSharing: (value) => request('/api/pharmacy/sharing/', { method: 'PATCH', body: JSON.stringify(sharingPayload(value)) }),
     weeklyReport: (weeks, signal) => request(`/api/reports/weekly/?weeks=${encodeURIComponent(weeks)}`, { signal }),
     damanOverview: (signal) => request('/api/insurance/daman/', { signal }),
     damanStatements: (signal) => request('/api/insurance/daman/statements/', { signal }),

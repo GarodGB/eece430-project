@@ -147,10 +147,18 @@ class Command(BaseCommand):
 
         medicines = []
 
+        # PHAR-40: these need a doctor's prescription in Lebanon,
+        # so the Point of Sale asks the pharmacist to confirm it (PHAR-34).
+        prescription_generics = {"Amoxicillin", "Metformin", "Diclofenac", "Pantoprazole"}
+        # Only mark them on a database that has no prescription medicines yet,
+        # so changes made later in /admin are never undone.
+        mark_prescriptions = not Medicine.objects.filter(needs_prescription=True).exists()
+
         for index, (name, generic, price, cost) in enumerate(
             medicine_data, start=1
         ):
             barcode = f"2000000000{index:03d}"
+            needs_prescription = generic in prescription_generics
 
             medicine, created = Medicine.objects.get_or_create(
                 barcode=barcode,
@@ -159,13 +167,18 @@ class Command(BaseCommand):
                     "generic_name": generic,
                     "price": Decimal(price),
                     "cost": Decimal(cost),
-                    "needs_prescription": False,
+                    "needs_prescription": needs_prescription,
                 },
             )
 
+            if not created and mark_prescriptions and needs_prescription and not medicine.needs_prescription:
+                medicine.needs_prescription = True
+                medicine.save(update_fields=["needs_prescription"])
+
             medicines.append(medicine)
 
-        self.stdout.write("100 demo medicines prepared.")
+        self.stdout.write("100 demo medicines prepared "
+                          f"({sum(m.needs_prescription for m in medicines)} need a prescription).")
 
 
         # ---------------------------------------
@@ -453,6 +466,44 @@ class Command(BaseCommand):
         self.stdout.write(
             "Demo 2027+ expiry cases prepared."
         )
+
+        # ---------------------------------------
+        # 8b. EXPIRING SOON AND EXPIRED EXAMPLES (PHAR-40)
+        # ---------------------------------------
+        # Every pharmacy gets one small batch that expires within
+        # 30 days and one that already expired, so Inventory always
+        # shows both flags (PHAR-6). They are extra batches of medicines
+        # the pharmacy already stocks, kept relative to today on every
+        # start, so the demo stays correct whatever the date.
+
+        today = date.today()
+        soon_date = today + timedelta(days=12)
+        expired_date = today - timedelta(days=10)
+        cutoff = today + timedelta(days=30)
+
+        for pharmacy in pharmacies:
+            base_rows = [s for s in stock_records if s.pharmacy_id == pharmacy.pk]
+            soon_medicine = base_rows[0].medicine
+            expired_medicine = base_rows[1].medicine
+
+            soon = Stock.objects.filter(
+                pharmacy=pharmacy, medicine=soon_medicine, expiry_date__lte=cutoff,
+            ).exclude(pk=base_rows[0].pk).order_by("id").first()
+            if soon is None:
+                Stock.objects.create(pharmacy=pharmacy, medicine=soon_medicine,
+                                     quantity=4, reorder_level=10, expiry_date=soon_date)
+            elif soon.expiry_date < today:
+                # Its date passed since the last start: make it "expiring soon" again.
+                soon.expiry_date = soon_date
+                soon.save(update_fields=["expiry_date"])
+
+            if not Stock.objects.filter(
+                pharmacy=pharmacy, medicine=expired_medicine, expiry_date__lt=today,
+            ).exists():
+                Stock.objects.create(pharmacy=pharmacy, medicine=expired_medicine,
+                                     quantity=3, reorder_level=10, expiry_date=expired_date)
+
+        self.stdout.write("Expiring-soon and expired demo batches prepared.")
 
 
 

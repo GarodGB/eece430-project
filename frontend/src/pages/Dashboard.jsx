@@ -188,6 +188,8 @@ export default function Dashboard({ user, api, onLogout }) {
       </button>
       {showNetworkSettings && (
         <NetworkSettingsModal
+            api={api}
+            user={user}
             onClose={() => setShowNetworkSettings(false)}
         />
         )}

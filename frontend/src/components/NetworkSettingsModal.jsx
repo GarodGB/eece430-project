@@ -1,14 +1,51 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { canChangeSharing, sharingText } from '../api/sharing'
 
-export default function NetworkSettingsModal({ onClose }) {
+// PHAR-9 / PHAR-37: the owner turns stock sharing on or off.
+// Pharmacists can open this window but can't change the setting.
+export default function NetworkSettingsModal({ api, user, onClose }) {
   const dialogRef = useRef(null)
+  const isOwner = canChangeSharing(user)
+  const [shares, setShares] = useState(null)
+  const [loading, setLoading] = useState(isOwner)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     const dialog = dialogRef.current
     dialog.showModal()
-
     return () => dialog.close()
   }, [])
+
+  useEffect(() => {
+    if (!isOwner) return
+    const controller = new AbortController()
+    api.sharingStatus(controller.signal)
+      .then(data => { if (!controller.signal.aborted) setShares(data.shares_stock) })
+      .catch(failure => { if (!controller.signal.aborted && failure.name !== 'AbortError') setError(failure.message) })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [api, isOwner])
+
+  async function toggle() {
+    if (!isOwner || saving || loading || shares === null) return
+    const next = !shares
+    setSaving(true); setError(''); setNotice('')
+    try {
+      const data = await api.setSharing(next)
+      setShares(data.shares_stock)
+      setNotice(data.shares_stock ? 'Saved: your stock is now visible to nearby pharmacies.' : 'Saved: your stock is now hidden from other pharmacies.')
+    } catch (failure) {
+      setError(failure.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const text = sharingText(shares)
+  const on = shares === true
+  const switchDisabled = !isOwner || loading || saving || shares === null
 
   return (
     <dialog
@@ -49,41 +86,41 @@ export default function NetworkSettingsModal({ onClose }) {
 
         <button
           type="button"
-          disabled
+          role="switch"
+          aria-checked={on}
+          disabled={switchDisabled}
+          onClick={toggle}
           aria-labelledby="sharing-label"
           aria-describedby="sharing-description"
-          
-          className={`relative mt-1 h-9 w-[72px] shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
-            'bg-slate-300'
-          }`}
+          className={`relative mt-1 h-9 w-[72px] shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-not-allowed ${
+            on ? 'bg-[#0B827B]' : 'bg-slate-300'
+          } ${switchDisabled ? 'opacity-60' : ''}`}
         >
           <span
-            className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow-sm transition-transform ${
-              'translate-x-1'
-            } left-0`}
+            className={`absolute left-0 top-1 h-7 w-7 rounded-full bg-white shadow-sm transition-transform ${
+              on ? 'translate-x-[40px]' : 'translate-x-1'
+            }`}
           />
         </button>
       </div>
 
-      <div
-        role="status"
-        className={`mt-6 rounded-xl p-5 ${
-          'bg-slate-100'
-        }`}
-      >
-        <p className="font-bold text-[#0B827B]">
-          Stock sharing status is unavailable
-        </p>
-        <p className="mt-2 text-xs text-[#6A7C94]">
-          Sharing settings cannot be viewed or changed in this workspace yet.
-        </p>
-      </div>
+      {isOwner ? (
+        <div role="status" className={`mt-6 rounded-xl p-5 ${on ? 'bg-[#E6F6F3]' : 'bg-slate-100'}`}>
+          <p className="font-bold text-[#0B827B]">{saving ? 'Saving…' : text.title}</p>
+          {text.detail && <p className="mt-2 text-xs text-[#6A7C94]">{text.detail}</p>}
+        </div>
+      ) : (
+        <div role="status" className="mt-6 rounded-xl bg-slate-100 p-5">
+          <p className="font-bold text-[#0B827B]">Only the pharmacy owner can change this setting</p>
+          <p className="mt-2 text-xs text-[#6A7C94]">Ask your pharmacy owner if you want to turn stock sharing on or off.</p>
+        </div>
+      )}
+
+      {notice && <p role="status" className="mt-3 text-sm text-[#0B827B]">{notice}</p>}
+      {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       <p className="mt-5 text-xs text-[#6A7C94]">
-        Only medicine availability is shared, not patient or sales details.
-      </p>
-      <p className="mt-2 text-xs text-[#6A7C94]">
-        Contact your administrator to confirm your pharmacy’s sharing settings.
+        Only medicine availability is shared, never quantities, patient or sales details.
       </p>
 
       <button
