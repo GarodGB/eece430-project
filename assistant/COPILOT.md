@@ -10,6 +10,7 @@ Backend logs on `assistant.provider` contain a random trace ID plus provider att
 | --- | --- | --- |
 | Catalog | Product or brand details, strength selection, ingredient search, saved comparison evidence, prices and pharmacy availability | Pharmacy staff and catalog mode |
 | Inventory | Medicine, batch and unit counts, active and released reservations, sellable quantities, lowest stock and reorder thresholds | Signed-in pharmacy |
+| Rankings | Selling price, sellable quantity, sourced catalog pack price, dated POS sales volume, revenue, and gross profit | Pharmacy staff for prices and stock. Owners for acquisition cost and sales metrics. |
 | Expiry | Expired stock totals and batches, upcoming expiry windows | Signed-in pharmacy |
 | Forecasts | Earliest run-out forecasts based on existing forecast rules | Signed-in pharmacy |
 | Sales | POS receipts, units, net totals, discounts, product ranking, gross profit and estimated-cost flag | Pharmacy owner |
@@ -29,6 +30,12 @@ The signed context binds package choices and references to the user, pharmacy, r
 ## External medicine reference
 
 The ingredient reference registry contains a reviewed NHS adult paracetamol reference. It is shown separately from catalog product facts, local inventory and substitution evidence. Other ingredients require reviewed entries. The copilot does not write external reference content into catalog records.
+
+## Ranking semantics
+
+Inventory rankings use the existing inventory SKU and USD selling price per POS unit. The default scope includes every SKU with a batch in the signed-in pharmacy. An explicit in-stock filter requires positive sellable quantity after expiry and reservations. Catalog rankings group published prices by currency, pack size, and pack unit. Sales rankings use recorded POS receipts in the requested period. Per-medicine net revenue allocates receipt discounts by line subtotal. Gross profit omits medicines with missing historical unit costs.
+
+Gemini selects a typed ranking view. Django checks explicit metric and direction cues against the plan, applies bounded filters, and runs the authorized query. If the views disagree, Django reports its correction and executes the supported view. A price request cannot be answered using a reorder alert.
 
 ## Local development
 

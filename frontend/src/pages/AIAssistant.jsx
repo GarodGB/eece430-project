@@ -6,6 +6,7 @@ const unknown = 'Unknown'
 const toolLabels = {
   inventory: 'Inventory and reservations', expiry: 'Expiry', forecasts: 'Stock forecasts',
   sales: 'Point-of-sale records', purchase_orders: 'Purchase orders', suppliers: 'Suppliers', insurance: 'Daman claims',
+  ranking: 'Ranked pharmacy or catalog records',
 }
 
 function ingredientNames(product) {

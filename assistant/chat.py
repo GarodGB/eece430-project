@@ -17,6 +17,7 @@ from .models import CatalogProduct
 from .operations import OWNER_TOOLS, TOOL_VIEWS, operation_request, retrieve_operation
 from .primary import logger as provider_logger, primary_turn
 from .references import general_reference, ingredient_reference
+from .rankings import OWNER_METRICS, PRICE, VIEWS, execute_ranking, requested_view
 from .views import catalog_data, catalog_overview
 
 
@@ -490,8 +491,10 @@ def assistant_chat(request):
     state = unseal(request, data)
     allowed = {name: views for name, views in TOOL_VIEWS.items()
                if name not in OWNER_TOOLS or request.user.role == 'owner'}
+    allowed['ranking'] = tuple(view for view in VIEWS
+                               if request.user.role == 'owner' or view.rsplit('_', 1)[0] not in OWNER_METRICS)
     context = {key: state[key] for key in (
-        'selected', 'alternative', 'focused', 'operations', 'choices', 'options', 'cheaper', 'dialogue',
+        'selected', 'alternative', 'focused', 'operations', 'choices', 'options', 'cheaper', 'dialogue', 'ranking',
     ) if key in state}
     if recent:
         context['recent_questions'] = recent
@@ -508,17 +511,47 @@ def assistant_chat(request):
     )
     local_tools, _ = operation_request(message)
     used = False
+    requested = requested_view(message)
+    if requested == 'selling_price_asc' and state.get('ranking', '').startswith('catalog_price_') and re.fullmatch(
+        r"(?:what.s|which is|and) (?:the )?cheapest[?.!]?", message,
+    ):
+        requested = 'catalog_price_asc'
+    proposed = plan['view'] if plan and plan.get('tool') == 'ranking' else None
+    comparison_scope = re.search(r'\b(?:substitutes?|alternatives?|comparables?|therapeutic equivalence)\b', message) or (
+        state.get('options') and re.search(r'\b(?:which one|that one|among these)\b.*\b(?:cheaper|cheapest|price)\b', message)
+    )
+    ranking = (requested or proposed) if not comparison_scope else None
+    required_tool = None
+    if not requested and not comparison_scope:
+        if re.search(r'\b(?:revenue|earn\w*|sales total)\b', message) and re.search(r'\b(?:how much|today|yesterday|last|this)\b', message):
+            required_tool = 'sales'
+        elif re.search(r'\b(?:about to expire|expir\w* soon|earliest expiry)\b', message):
+            required_tool = 'expiry'
+    if required_tool:
+        ranking = None
     needs_catalog = bool(general_reference(message) or (state.get('options') and OPTION_REFERENCE.search(message)) or (context.get('selected') and re.search(
         r'\b(?:substitut\w*|alternatives?|comparable|strength|available|ingredients?|warnings?)\b', message
     )))
-    if plan and not rejected_scope and not local_tools and not needs_catalog and plan['action'] == 'dialogue':
+    if ranking and not rejected_scope:
+        answer, rows = execute_ranking(request, ranking, message)
+        response = Response({'engine': 'catalog', 'answer': answer, 'tools': ['ranking'],
+                             'ranking': {'view': ranking, 'rows': rows},
+                             'conversation': seal(request, data['kind'], ranking=ranking, recap=answer[:1300])})
+        used = proposed == ranking
+    elif required_tool and not rejected_scope:
+        answer = (retrieve_operation(required_tool, request, message) if required_tool in allowed
+                  else 'This lookup requires the pharmacy owner role.')
+        response = Response({'engine': 'catalog', 'answer': answer, 'tools': [required_tool] if required_tool in allowed else [],
+                             'conversation': seal(request, data['kind'], operations=[required_tool], recap=answer[:1300])})
+        used = bool(plan and plan.get('tool') == required_tool and required_tool in allowed)
+    elif plan and not rejected_scope and not local_tools and not needs_catalog and plan['action'] == 'dialogue':
         preserved = {key: state[key] for key in (
             'selected', 'alternative', 'focused', 'operations', 'choices', 'pending', 'options', 'cheaper', 'recap', 'overview',
         ) if key in state}
         response = Response({'answer': plan['answer'],
                              'conversation': seal(request, data['kind'], dialogue=plan['answer'][:240], **preserved)})
         used = True
-    elif plan and not rejected_scope and plan.get('tool') in allowed and not (
+    elif plan and not rejected_scope and plan.get('tool') in allowed and plan['tool'] != 'ranking' and not PRICE.search(message) and not (
         context.get('selected') and plan['tool'] == 'inventory'
         and re.search(r'\b(?:it|that medicine|this medicine)\b', message)
         and not re.search(r'\b(?:how many|total|reservations?)\b', message)
@@ -545,7 +578,9 @@ def assistant_chat(request):
         response.data['engine'] = 'gemini' if used else 'catalog'
         response.data['model'] = plan['model'] if used else None
         response.data['provider_trace'] = request.provider_trace
-        response.data['provider_reason'] = request.provider_reason if not plan or used else 'server_safety_or_no_result'
+        response.data['provider_reason'] = ('ranking_plan_corrected' if ranking and not rejected_scope and plan and not used
+                                           else 'operation_plan_corrected' if required_tool and not rejected_scope and plan and not used
+                                           else request.provider_reason if not plan or used else 'server_safety_or_no_result')
         provider_logger.info('turn=%s outcome=%s reason=%s', request.provider_trace,
                              'served_with_gemini' if used else 'served_locally', response.data['provider_reason'])
         if response.data.get('answer') == UNSUPPORTED and not ADVICE.search(message):
@@ -587,7 +622,7 @@ def local_chat(request, data, catalog_intent=None):
     overview, filters = overview_request(message, data.get('selected_key'))
     if overview:
         return overview_response(data, overview, filters, request)
-    operational = operation_response(request, data, message, conversation)
+    operational = operation_response(request, data, message, conversation) if not PRICE.search(message) else None
     if operational is not None:
         return operational
     signals = [intent for intent, pattern in PATTERNS if re.search(pattern, message)]
