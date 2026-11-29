@@ -8,6 +8,7 @@ from prediction.views import (
 
 from accounts.views import me, pharmacy_sharing
 from assistant.chat import assistant_chat
+from assistant.conversations import active_conversation, conversation_detail
 from assistant.views import catalog_product, catalog_search
 from finder.views import nearby_availability
 from insurance.views import daman_overview, daman_statement_detail, daman_statements, mark_statement_paid
@@ -18,6 +19,8 @@ from sales.views import create_sale
 
 urlpatterns = [
     path('api/assistant/chat/', assistant_chat),
+    path('api/assistant/conversations/active/', active_conversation),
+    path('api/assistant/conversations/<uuid:conversation_id>/', conversation_detail),
     path('api/assistant/catalog/', catalog_search),
     path('api/assistant/catalog/<slug:key>/', catalog_product),
     path('api/prediction/forecasts/', stock_forecasts),

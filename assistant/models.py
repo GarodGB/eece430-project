@@ -1,7 +1,25 @@
+from uuid import uuid4
+
+from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import F, Q
+from accounts.models import Pharmacy
 from inventory.models import Medicine
+
+
+class Conversation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    pharmacy = models.ForeignKey(Pharmacy, on_delete=models.CASCADE)
+    role = models.CharField(max_length=32)
+    state = models.JSONField(default=dict)
+    version = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['owner', 'pharmacy', 'role', '-updated_at'],
+                                name='assistant_chat_scope_idx')]
 
 
 class DrugInfo(models.Model):

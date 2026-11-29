@@ -26,6 +26,13 @@ SECRET_KEY = 'django-insecure-l9zs42+1e2vcbj*cs+^brk3(7jn&+1s7b)2sc&j%--6(@(mzd$
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'assistant_console': {'class': 'logging.StreamHandler'}},
+    'loggers': {'assistant.provider': {'handlers': ['assistant_console'], 'level': 'INFO', 'propagate': False}},
+}
+
 ALLOWED_HOSTS = []
 
 

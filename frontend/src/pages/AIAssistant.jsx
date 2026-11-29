@@ -19,17 +19,30 @@ function Evidence({ url, date, children }) {
   </a>
 }
 
+function IngredientReference({ reference }) {
+  return <section className="space-y-2 rounded-xl border border-teal-200 bg-white p-4 text-sm">
+    <h3 className="font-bold">External medicine information · {reference.name}</h3>
+    <p>{reference.scope}</p>
+    <p>{reference.summary}</p>
+    <p>{reference.precautions}</p>
+    <p>{reference.side_effects}</p>
+    {reference.sources.map(source => <p key={source.url}><Evidence url={source.url} date={source.reviewed_on}>{source.label}</Evidence></p>)}
+  </section>
+}
+
 function ProductCard({ product, focus }) {
   const demo = product.kind === 'demo'
+  const missingClinical = focus === 'details' || focus === 'warnings'
+    ? ['description', 'uses', 'warnings', 'side_effects'].filter(field => !product[field]) : []
   return <article className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm">
     <h3 className="font-bold">{product.name} {product.strength}</h3>
     {demo && <p className="font-semibold text-amber-800">Synthetic demo product</p>}
     {focus === 'ingredients' ? <p>Active ingredients and strength · {ingredientNames(product)}</p> :
       focus === 'warnings' ? <>
-        <p>Warnings · {product.warnings || unknown}</p>
-        <p>Important side effects · {product.side_effects || unknown}</p>
+        {product.warnings && <p>Warnings · {product.warnings}</p>}
+        {product.side_effects && <p>Important side effects · {product.side_effects}</p>}
       </> : <>
-        <p>{product.description || 'Description unavailable.'}</p>
+        {product.description && <p>{product.description}</p>}
         {focus === 'candidate' && <>
           <p>Manufacturer · {product.manufacturer || unknown}</p>
           <p>Active ingredients and strength · {ingredientNames(product)}</p>
@@ -40,18 +53,23 @@ function ProductCard({ product, focus }) {
           <p>Generic name · {product.generic_name || unknown}</p>
           <p>Route · {product.route || unknown} · Release · {product.release || unknown}</p>
           <p>Manufacturer · {product.manufacturer || unknown}</p>
-          <p>Uses · {product.uses || unknown}</p>
-          <p>Warnings · {product.warnings || unknown}</p>
-          <p>Important side effects · {product.side_effects || unknown}</p>
+          {product.uses && <p>Uses · {product.uses}</p>}
+          {product.warnings && <p>Warnings · {product.warnings}</p>}
+          {product.side_effects && <p>Important side effects · {product.side_effects}</p>}
           <p>Prescription in {product.jurisdiction || 'this market'} · {product.prescription === null ? unknown : product.prescription ? 'Required' : 'OTC'}</p>
         </>}
         <p>{product.form || 'Unknown form'} · {product.pack_quantity ? `${product.pack_quantity} ${product.pack_unit}` : product.presentation || 'Pack size unknown'}</p>
         <p>{demo ? 'Synthetic pack price' : 'Published pack price'} · {product.price ? `${product.currency} ${product.price}` : unknown}</p>
         {demo ? <p>Simulated sellable quantity · {product.simulated_available ?? unknown}</p> : <p>
-          {product.stocked ? 'Stocked in your pharmacy' : product.inventory_linked ? 'Not stocked in your pharmacy' : 'No confirmed inventory link'}
-          {' · Available to sell · '}{product.inventory_linked ? product.available_to_sell : unknown}
+          {product.inventory_linked
+            ? (product.available_to_sell > 0 ? 'In stock at your pharmacy' : 'No sellable stock at your pharmacy')
+            : 'Inventory record not linked. Stock availability is unknown.'}
+          {product.inventory_linked && ` · Available to sell · ${product.available_to_sell}`}
         </p>}
       </>}
+    {missingClinical.length > 0 && <p className="text-slate-600">Unverified product-specific information · {
+      missingClinical.map(field => field.replaceAll('_', ' ')).join(', ')
+    }</p>}
     {!demo && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
       <Evidence url={product.source_url} date={product.verified_on}>{product.jurisdiction} product source</Evidence>
       <Evidence url={product.label_url} date={product.label_verified_on}>{product.label_jurisdiction} regulatory label</Evidence>
@@ -163,8 +181,60 @@ export default function AIAssistant({ api }) {
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState([])
   const [busy, setBusy] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [historyError, setHistoryError] = useState('')
+  const [restoring, setRestoring] = useState(false)
+  const record = useRef(null)
+  const writes = useRef(Promise.resolve())
+  const savedSnapshot = useRef('')
   const active = useRef(null)
   const log = useRef(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    api.activeConversation(controller.signal).then(reply => {
+      if (controller.signal.aborted) return
+      record.current = reply
+      const snapshot = reply.state
+      if (snapshot.messages) {
+        setMessages(snapshot.messages)
+        setKind(snapshot.kind)
+        setSelected(snapshot.selected || null)
+        setChatContext(snapshot.chatContext || {})
+        setPicking(Boolean(snapshot.picking))
+        setPendingAction(snapshot.pendingAction || null)
+        setPendingQuestion(snapshot.pendingQuestion || '')
+      }
+      savedSnapshot.current = JSON.stringify({
+        kind: snapshot.kind || 'sourced', selected: snapshot.selected || null,
+        chatContext: snapshot.chatContext || {}, picking: Boolean(snapshot.picking),
+        pendingAction: snapshot.pendingAction || null, pendingQuestion: snapshot.pendingQuestion || '',
+        messages: snapshot.messages || [],
+      })
+      setReady(true)
+    }).catch(error => {
+      if (!controller.signal.aborted) setHistoryError(error.message)
+    })
+    return () => controller.abort()
+  }, [api])
+
+  useEffect(() => {
+    if (!ready || restoring) return
+    const snapshot = { kind, selected, chatContext, picking, pendingAction, pendingQuestion, messages: messages.slice(-80) }
+    // A response can contain rich package cards. Keep the newest useful history within the server limit.
+    while (snapshot.messages.length > 2 && new TextEncoder().encode(JSON.stringify(snapshot)).length > 550000) {
+      snapshot.messages.shift()
+    }
+    const serialized = JSON.stringify(snapshot)
+    if (serialized === savedSnapshot.current) return
+    savedSnapshot.current = serialized
+    writes.current = writes.current.then(async () => {
+      if (!record.current?.id) record.current = await api.createConversation()
+      const result = await api.saveConversation(record.current.id, record.current.version, snapshot)
+      record.current = { ...record.current, ...result }
+      setHistoryError('')
+    }).catch(error => setHistoryError(error.message))
+  }, [api, ready, restoring, kind, selected, chatContext, picking, pendingAction, pendingQuestion, messages])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -202,9 +272,19 @@ export default function AIAssistant({ api }) {
     setQuery(value)
   }
 
-  function reset(nextKind) {
+  async function reset(nextKind) {
     active.current?.abort()
     active.current = null
+    setRestoring(true)
+    try {
+      await writes.current
+      record.current = await api.createConversation()
+    } catch (error) {
+      setHistoryError(error.message)
+      setRestoring(false)
+      return
+    }
+    setHistoryError('')
     setBusy(false)
     setSelected(null)
     setChatContext({})
@@ -219,6 +299,7 @@ export default function AIAssistant({ api }) {
     }
     changeSearch('')
     setKind(nextKind)
+    setRestoring(false)
   }
 
   async function ask(action, text, product = selected, other) {
@@ -276,10 +357,10 @@ export default function AIAssistant({ api }) {
   function send(event) {
     event.preventDefault()
     const text = input.trim()
-    if (!text || busy) return
+    if (!text || busy || !ready || restoring) return
     setInput('')
     setMessages(previous => [...previous, { text, user: true }])
-    void askChat(text, { selected_key: selected?.key, ...chatContext })
+    void askChat(text, { ...chatContext, selected_key: selected?.key || chatContext.selected_key })
   }
 
   async function askChat(text, context, replaceIndex) {
@@ -289,7 +370,9 @@ export default function AIAssistant({ api }) {
     active.current = controller
     setBusy(true)
     try {
-      const reply = await api.assistantChat(text, kind, context, controller.signal)
+      const reply = await api.assistantChat(text, kind, {
+        ...context, ...(record.current?.id && { conversation_id: record.current.id }),
+      }, controller.signal)
       if (controller.signal.aborted) return
       if (reply.context || reply.conversation) {
         setChatContext(previous => ({ ...(reply.context || previous), conversation: reply.conversation }))
@@ -300,6 +383,8 @@ export default function AIAssistant({ api }) {
       const message = {
         text: reply.answer, action: reply.action, result: reply.result, choices: reply.choices,
         engine: reply.engine, tools: reply.tools, overview: reply.overview, question: text, context,
+        providerReason: reply.provider_reason, providerTrace: reply.provider_trace,
+        reference: reply.reference,
       }
       setMessages(previous => replaceIndex === undefined ? [...previous, message]
         : previous.map((entry, index) => index === replaceIndex ? message : entry))
@@ -320,12 +405,12 @@ export default function AIAssistant({ api }) {
   return <div className="space-y-4 text-[#142440]">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-bold sm:text-3xl">Pharmacist Assistant</h1>
-      <button type="button" className={actionStyle} onClick={() => reset(kind)}>New conversation</button>
+      <button type="button" className={actionStyle} disabled={!ready || restoring} onClick={() => reset(kind)}>New conversation</button>
     </header>
     <div className="grid gap-4 lg:grid-cols-[minmax(245px,300px)_minmax(0,1fr)]">
       <aside className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
         <label className="block text-sm font-semibold" htmlFor="assistant-catalog-kind">Catalog</label>
-        <select id="assistant-catalog-kind" value={kind} onChange={event => reset(event.target.value)}
+        <select id="assistant-catalog-kind" value={kind} disabled={!ready || restoring} onChange={event => reset(event.target.value)}
           className="w-full rounded-lg border border-slate-300 p-2 text-sm">
           <option value="sourced">Sourced medicines</option>
           <option value="demo">Synthetic demonstration</option>
@@ -363,12 +448,14 @@ export default function AIAssistant({ api }) {
               className={actionStyle} onClick={() => ask(action, label)}>{label}</button>)}
           </div>
         </div>
+        {historyError && <p role="alert" className="px-4 py-2 text-sm text-rose-700">Conversation history · {historyError}</p>}
         <div ref={log} role="log" aria-label="Conversation" className="h-[450px] space-y-3 overflow-y-auto bg-slate-50 p-4">
           {!messages.length && <p className="text-sm text-slate-600">Ask which medicines have comparison candidates, or choose a package to see its details.</p>}
           {messages.map((message, index) => <div key={index} className="space-y-2">
             {message.text && <p className={`max-w-fit whitespace-pre-line rounded-xl px-3 py-2 text-sm ${message.user ? 'ml-auto bg-teal-800 text-white' : 'bg-white'}`}>{message.text}</p>}
             {message.engine && <p className="px-2 text-xs text-slate-600">
               {message.engine === 'gemini' ? 'Gemini-assisted · PharmaLink' : 'PharmaLink · Gemini not used'}
+              {message.engine !== 'gemini' && message.providerReason && <span> · {message.providerReason.replaceAll('_', ' ')}</span>}
             </p>}
             {message.tools?.length > 0 && <p className="px-2 text-xs text-slate-600">
               Data queried · {message.tools.map(tool => toolLabels[tool] || tool).join(', ')}
@@ -378,6 +465,7 @@ export default function AIAssistant({ api }) {
               {product.name} {product.strength} · {product.form} · {product.pack_quantity} {product.pack_unit}
             </button>)}
             {message.result && <Answer action={message.action} result={message.result} />}
+            {message.reference && <IngredientReference reference={message.reference} />}
             {message.overview && <Overview overview={message.overview} busy={busy}
               inspect={(product, action) => {
                 setPendingQuestion('')
@@ -394,7 +482,7 @@ export default function AIAssistant({ api }) {
           <input aria-label="Ask the Pharmacist Assistant" value={input} onChange={event => setInput(event.target.value)}
             maxLength={400} placeholder="Ask about warnings or cheaper alternatives"
             className="min-w-0 flex-1 rounded-lg border border-slate-300 p-2 text-sm" />
-          <button className="rounded-lg bg-teal-800 px-4 text-sm font-bold text-white disabled:opacity-50" disabled={busy || !input.trim()}>Send</button>
+          <button className="rounded-lg bg-teal-800 px-4 text-sm font-bold text-white disabled:opacity-50" disabled={!ready || restoring || busy || !input.trim()}>Send</button>
         </form>
       </section>
     </div>

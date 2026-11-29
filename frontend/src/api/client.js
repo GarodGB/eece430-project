@@ -116,6 +116,11 @@ export function createApi(accessToken, onExpired, refreshToken) {
     updatePurchaseOrderStatus: (orderId, status, details = {}) => request(`/api/reorder/orders/${encodeURIComponent(orderId)}/`, { method: 'PATCH', body: JSON.stringify({ status, ...details }) }),
     catalog: (kind, q, page, signal) => request(`/api/assistant/catalog/?${new URLSearchParams({ kind, q, page })}`, { signal }),
     catalogProduct: (key, action, other, signal) => request(assistantProductPath(key, action, other), { signal }),
+    activeConversation: (signal) => request('/api/assistant/conversations/active/', { signal }),
+    createConversation: () => request('/api/assistant/conversations/active/', { method: 'POST' }),
+    saveConversation: (id, version, state) => request(`/api/assistant/conversations/${encodeURIComponent(id)}/`, {
+      method: 'PUT', body: JSON.stringify({ version, state }),
+    }),
     assistantChat: (message, kind, context, signal) => request('/api/assistant/chat/', {
       method: 'POST', signal,
       body: JSON.stringify({ message, kind, ...context }),

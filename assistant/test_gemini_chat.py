@@ -18,6 +18,9 @@ from .tests import row
 class GeminiChatTests(APITestCase):
     def setUp(self):
         cache.clear()
+        self.primary = patch('assistant.chat.primary_turn', return_value=None)
+        self.primary.start()
+        self.addCleanup(self.primary.stop)
         pharmacy = Pharmacy.objects.create(name='Test Pharmacy', phone='1234')
         self.staff = get_user_model().objects.create_user(username='staff', pharmacy=pharmacy)
         self.client.force_authenticate(self.staff)
@@ -28,6 +31,41 @@ class GeminiChatTests(APITestCase):
         self.environment = patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key'})
         self.environment.start()
         self.addCleanup(self.environment.stop)
+
+    @patch('assistant.primary.request_turn')
+    def test_primary_attempts_every_permitted_paraphrase_before_local_routing(self, provider):
+        self.primary.stop()
+        provider.return_value = '{"action":"dialogue","reply":"Hello! How can I help?","tool":"","view":""}'
+        prompts = ['hey', 'hey bro', 'heyy', 'hey friend', 'good morning', 'gm bro', "what’s up?",
+                   'how are you today?', 'can you help me with something?', 'Salutations, pharmacy crew']
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                response = self.send(prompt).data
+                self.assertEqual(response['engine'], 'gemini')
+                self.assertEqual(response['provider_reason'], 'dialogue')
+                self.assertNotIn('tools', response)
+                self.assertEqual(provider.call_args.args[2], prompt)
+        self.assertEqual(provider.call_count, len(prompts))
+
+    @patch('assistant.primary.request_turn',
+           return_value='{"action":"lookup","reply":"There are 999999 units.","tool":"inventory","view":"summary"}')
+    def test_primary_calls_scoped_inventory_tool(self, provider):
+        self.primary.stop()
+        response = self.send('Could you tell me what is on our shelves?').data
+        self.assertEqual(response['tools'], ['inventory'])
+        self.assertEqual(response['engine'], 'gemini')
+        self.assertIn('distinct medicine records', response['answer'])
+        self.assertNotIn('999999', response['answer'])
+        self.assertNotIn('sales', provider.call_args.args[-1])
+
+    @patch('assistant.primary.request_turn', side_effect=TimeoutError)
+    def test_provider_failure_reports_reason_and_neutral_fallback(self, provider):
+        self.primary.stop()
+        result = self.send('heyy friend').data
+        self.assertEqual(result['engine'], 'catalog')
+        self.assertEqual(result['provider_reason'], 'provider_timeout')
+        self.assertIn('unavailable', result['answer'])
+        self.assertNotIn('evidence', result['answer'])
 
     def send(self, message, selected='', **context):
         return self.client.post('/api/assistant/chat/', {

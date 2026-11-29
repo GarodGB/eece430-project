@@ -20,14 +20,32 @@ const navigation = [
   ['▥', 'Reports'],
 ]
 
+function currentPage() {
+  const page = new URLSearchParams(location.search).get('page')
+  return page === 'AI Assistant' || navigation.some(([, name]) => name === page) ? page : 'Dashboard'
+}
+
 export default function Dashboard({ user, api, onLogout }) {
   const [showNetworkSettings, setShowNetworkSettings] = useState(false)
-  const [activePage, setActivePage] = useState('Dashboard')
+  const [activePage, setActivePage] = useState(currentPage)
   const [message, setMessage] = useState('')
   const [stock, setStock] = useState([])
   const [stockLoading, setStockLoading] = useState(true)
   const [stockError, setStockError] = useState('')
   const stockRequest = useRef(null)
+  useEffect(() => {
+    function restorePage() { setActivePage(currentPage()) }
+    window.addEventListener('popstate', restorePage)
+    return () => window.removeEventListener('popstate', restorePage)
+  }, [])
+
+  function navigate(page) {
+    if (page === activePage) return
+    const url = new URL(location.href)
+    url.searchParams.set('page', page)
+    history.pushState(null, '', url)
+    setActivePage(page)
+  }
   const initials = ([user.first_name, user.last_name].filter(Boolean).map(name => name[0]).join('') || user.username?.slice(0, 2) || '?').toUpperCase()
   const refreshStock = useCallback(async () => {
     stockRequest.current?.abort()
@@ -81,7 +99,7 @@ export default function Dashboard({ user, api, onLogout }) {
               aria-label={label}
               aria-current={label === activePage ? 'page' : undefined}
               onClick={() => {
-                setActivePage(label)
+                navigate(label)
                 setMessage('')
               }}
               className={`flex h-11 w-full items-center gap-4 rounded-lg px-3 text-left text-sm transition ${
@@ -146,10 +164,10 @@ export default function Dashboard({ user, api, onLogout }) {
           {activePage === 'Reports' && <Reports api={api} user={user} />}
           {activePage === 'Insurance Claims' && <InsuranceClaims api={api} />}
           {activePage === 'Stock Prediction' && <>
-            <LowStockAlerts api={api} user={user} onOpenInventory={() => { setActivePage('Inventory'); setMessage('') }} />
+            <LowStockAlerts api={api} user={user} onOpenInventory={() => { navigate('Inventory'); setMessage('') }} />
             <StockPrediction api={api} onOpenInventory={() => { setActivePage('Inventory'); setMessage('') }} />
           </>}
-          {activePage === 'AI Assistant' && <AIAssistant api={api} />}
+          <div hidden={activePage !== 'AI Assistant'}><AIAssistant api={api} /></div>
           {message && <div role="status" className="flex items-center justify-between gap-4 rounded-xl bg-white p-4 text-sm"><p>{message}</p><button aria-label="Dismiss message" onClick={() => setMessage('')} className="px-2 text-xl">×</button></div>}
         </main>
       </div>
@@ -159,7 +177,7 @@ export default function Dashboard({ user, api, onLogout }) {
         aria-label="Open AI Assistant"
         title="AI Assistant"
         onClick={() => {
-            setActivePage('AI Assistant')
+            navigate('AI Assistant')
             setMessage('')
         }}
         className="fixed bottom-6 right-6 flex h-14 w-14 items-center justify-center rounded-full bg-[#0B827B] text-white shadow-lg"

@@ -1,6 +1,8 @@
 # Pharmacy copilot
 
-The authenticated chat endpoint resolves conversation context, public catalog terms, and pharmacy operations in Django. Gemini handles short social replies and validated intent selection. When local routing cannot determine the operation, Gemini can request up to three distinct tools using typed tool and view names. Django rejects the entire plan if any call fails validation. A provider error leaves the local catalog and operational routes available.
+The authenticated chat endpoint calls Gemini before local intent routing. The provider receives the current message with identifier redaction and bounded context. Messages with explicit personal identifiers or secrets are handled locally. Gemini can return conversational text or choose a typed read-only operation. Django validates the plan and renders database facts. The existing catalog resolver handles package matching and clinical evidence. A provider failure leaves the local catalog and operational routes available.
+
+Backend logs on `assistant.provider` contain a random trace ID plus provider attempt, result and fallback reason. Chat responses carry the same trace ID and a reason code. Logs exclude message text, provider payloads, exception details and credentials.
 
 ## Read-only operations
 
@@ -18,8 +20,16 @@ Tool results use scoped ORM queries. The model cannot select a table, column, re
 
 The provider receives conversational cues, approved business vocabulary or public catalog metadata. Model output cannot supply catalog evidence, prices, quantities, claims or substitution status. A fuzzy brand match prompts the pharmacist to confirm the package. Comparison eligibility and savings follow the existing PHAR-15 rules.
 
-Conversation state travels in a signed token that expires after 30 minutes and is bound to the user, pharmacy, role and catalog. It contains a bounded set of package IDs, pending selections, or a short recap. The frontend clears state when the pharmacist starts a new conversation. Each tool rechecks the current request's authorization.
+The active conversation is a PostgreSQL snapshot with a UUID, owner, pharmacy, role, version and ordered display history. The React panel stays mounted during navigation. On refresh, the signed-in tab requests the latest snapshot, including the selected package, cards, pending choices and signed context. Browser history restores the current dashboard page. Starting a new conversation makes a separate empty snapshot.
+
+Snapshots retain up to 80 messages and 600 KB. Conversation reads and writes expire after 30 days of inactivity. The command `python manage.py prune_copilot_conversations` previews expired rows. Add `--apply` only when running retention cleanup. Version checks protect against stale writes from another tab. Chat text uses identifier redaction. The authenticated tab stores JWTs in session storage for refresh and clears them on logout. Transcripts stay in PostgreSQL.
+
+The signed context binds package choices and references to the user, pharmacy, role and catalog. It expires after 30 minutes and can be renewed from an authorized snapshot. Gemini receives at most three redacted recent user questions alongside bounded package context. Exact inventory links, catalog facts and substitution evidence are verified locally.
+
+## External medicine reference
+
+The ingredient reference registry contains a reviewed NHS adult paracetamol reference. It is shown separately from catalog product facts, local inventory and substitution evidence. Other ingredients require reviewed entries. The copilot does not write external reference content into catalog records.
 
 ## Local development
 
-From the repository root, use `docker compose up -d --build` with the existing ignored `.env`. Keep `SEED_DEMO_DATA=false` for an existing database. In `frontend`, run `npm.cmd run dev`. Open Pharmacist Assistant from the dashboard. The operational tools and tests need no new database migration.
+From the repository root, use `docker compose up -d --build` with the existing ignored `.env`. Keep `SEED_DEMO_DATA=false` for an existing database. The backend startup applies `assistant.0004_conversation`, which creates the conversation table and its scope index. For a backend run outside Compose, apply it with `python manage.py migrate`. In `frontend`, run `npm.cmd run dev` and open Pharmacist Assistant from the dashboard.
