@@ -1,4 +1,6 @@
+from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models import F, Q
 from inventory.models import Medicine
 
 
@@ -23,3 +25,99 @@ class Alternative(models.Model):
 
     def __str__(self):
         return f"{self.alternative} instead of {self.medicine}"
+
+
+class CatalogProduct(models.Model):
+    """Sourced or demo package, optionally mapped to an existing inventory SKU."""
+
+    class Kind(models.TextChoices):
+        SOURCED = 'sourced', 'Sourced'
+        DEMO = 'demo', 'Synthetic demonstration'
+
+    key = models.SlugField(max_length=100, unique=True)
+    identity = models.CharField(max_length=64, unique=True, editable=False)
+    kind = models.CharField(max_length=8, choices=Kind.choices)
+    medicine = models.OneToOneField(
+        Medicine, on_delete=models.SET_NULL, null=True, blank=True, related_name='catalog_product',
+    )
+    name = models.CharField(max_length=200)
+    generic_name = models.CharField(max_length=250, blank=True)
+    ingredients = models.JSONField(default=list, blank=True)
+    strength = models.CharField(max_length=160, blank=True)
+    form = models.CharField(max_length=100, blank=True)
+    route = models.CharField(max_length=80, blank=True)
+    release = models.CharField(max_length=80, blank=True)
+    pack_quantity = models.PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1)])
+    pack_unit = models.CharField(max_length=60, blank=True)
+    presentation = models.CharField(max_length=160, blank=True)
+    manufacturer = models.CharField(max_length=200, blank=True)
+    description = models.TextField(blank=True)
+    uses = models.TextField(blank=True)
+    side_effects = models.TextField(blank=True)
+    warnings = models.TextField(blank=True)
+    prescription = models.BooleanField(null=True, blank=True)
+    jurisdiction = models.CharField(max_length=36, blank=True)
+    source_url = models.URLField(max_length=500, blank=True)
+    verified_on = models.DateField(null=True, blank=True)
+    label_url = models.URLField(max_length=500, blank=True)
+    label_jurisdiction = models.CharField(max_length=36, blank=True)
+    label_verified_on = models.DateField(null=True, blank=True)
+    price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, blank=True)
+    price_source = models.URLField(max_length=500, blank=True)
+    price_date = models.DateField(null=True, blank=True)
+    comparison_key = models.CharField(max_length=64, blank=True, db_index=True, editable=False)
+    demo_quantity = models.PositiveIntegerField(null=True, blank=True)
+    imported_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
+
+
+class CatalogAlternative(models.Model):
+    """Directional package comparison with provenance and a specification snapshot."""
+
+    class Origin(models.TextChoices):
+        GENERATED = 'generated', 'Generated from catalog specifications'
+        MANUAL = 'manual', 'Entered by an administrator'
+
+    product = models.ForeignKey(CatalogProduct, on_delete=models.PROTECT, related_name='comparison_candidates')
+    candidate = models.ForeignKey(CatalogProduct, on_delete=models.PROTECT, related_name='+')
+    origin = models.CharField(max_length=9, choices=Origin.choices)
+    specifications = models.JSONField(editable=False)
+    evidence = models.JSONField(editable=False)
+    evidence_url = models.URLField(max_length=500, blank=True)
+    evidence_reference = models.TextField(blank=True)
+    reason = models.TextField()
+    active = models.BooleanField(default=True, help_text='Clear to remove the candidate from the assistant.')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['product', 'candidate'], name='unique_catalog_alternative'),
+            models.CheckConstraint(condition=~Q(product=F('candidate')), name='catalog_alternative_distinct'),
+        ]
+
+    def __str__(self):
+        return f'{self.product} → {self.candidate}'
+
+
+class SubstitutionReview(models.Model):
+    """One append-only review decision for a directional package pair."""
+
+    product = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE, related_name='reviews')
+    candidate = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE, related_name='+')
+    evidence_url = models.URLField(max_length=500)
+    evidence_reference = models.TextField()
+    reviewer = models.ForeignKey('accounts.User', on_delete=models.PROTECT)
+    approved = models.BooleanField(default=False)
+    reviewed_on = models.DateField()
+    recorded_at = models.DateTimeField(auto_now_add=True, null=True)
+    product_signature = models.CharField(max_length=64, editable=False)
+    candidate_signature = models.CharField(max_length=64, editable=False)
+
+    class Meta:
+        indexes = [models.Index(fields=['product', 'candidate', '-id'], name='substitution_latest_idx')]
+        constraints = [
+            models.CheckConstraint(condition=~Q(product=F('candidate')), name='substitution_distinct_products'),
+        ]

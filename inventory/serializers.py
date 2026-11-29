@@ -2,6 +2,7 @@ from datetime import date
 
 from rest_framework import serializers
 
+from .availability import sellable_quantity
 from .models import Medicine, Stock
 
 
@@ -29,11 +30,11 @@ class StockSerializer(serializers.ModelSerializer):
                   'is_low', 'is_expired', 'expiring_soon']
 
     def get_available_to_sell(self, obj):
-        return max(0, obj.total_quantity - obj.reserved_quantity)
+        return sellable_quantity(obj.total_quantity, obj.reserved_quantity)
 
     def get_is_low(self, obj):
         # Fix 1: compare the medicine's TOTAL valid stock, not one batch.
-        return max(0, obj.total_quantity - obj.reserved_quantity) < obj.reorder_level
+        return self.get_available_to_sell(obj) < obj.reorder_level
 
     def get_is_expired(self, obj):
         # Fix 2: a separate flag for stock that has already expired.

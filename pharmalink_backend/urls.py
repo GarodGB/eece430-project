@@ -7,6 +7,8 @@ from prediction.views import (
 )
 
 from accounts.views import me, pharmacy_sharing
+from assistant.chat import assistant_chat
+from assistant.views import catalog_product, catalog_search
 from finder.views import nearby_availability
 from inventory.views import MedicineSearchView, MyStockView
 from inventory.reservation_api import reservations, release_reservation
@@ -14,6 +16,9 @@ from reports.views import weekly_report
 from sales.views import create_sale
 
 urlpatterns = [
+    path('api/assistant/chat/', assistant_chat),
+    path('api/assistant/catalog/', catalog_search),
+    path('api/assistant/catalog/<slug:key>/', catalog_product),
     path('api/prediction/forecasts/', stock_forecasts),
     path('api/alerts/low-stock/', low_stock_alerts),
     path('api/reorder/suppliers/', reorder_suppliers),

@@ -1,0 +1,100 @@
+[
+  {
+    "key": "lb-moph-3740",
+    "kind": "sourced",
+    "jurisdiction": "Lebanon",
+    "name": "ADOL",
+    "strength": "500mg",
+    "generic_name": "Paracetamol",
+    "ingredients": [
+      {
+        "name": "Paracetamol",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "form": "Caplet",
+    "route": "Oral",
+    "release": "",
+    "pack_quantity": 24,
+    "pack_unit": "caplets",
+    "presentation": "24",
+    "manufacturer": "Julphar",
+    "source_url": "https://www.moph.gov.lb/en/Drugs/view/4489",
+    "verified_on": "2026-11-28",
+    "price": "81974.39",
+    "currency": "LBP",
+    "price_source": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/DrugsPublicPriceList/11-11-2026/WebMarketed20261111-19-11-2026.xls",
+    "price_date": "2026-11-19"
+  },
+  {
+    "key": "lb-moph-9945",
+    "kind": "sourced",
+    "jurisdiction": "Lebanon",
+    "name": "PANADOL ADVANCE",
+    "strength": "500mg",
+    "generic_name": "Paracetamol",
+    "ingredients": [
+      {
+        "name": "Paracetamol",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "form": "Tablet, film coated",
+    "route": "Oral",
+    "release": "",
+    "pack_quantity": 24,
+    "pack_unit": "tablets",
+    "presentation": "24",
+    "manufacturer": "GlaxoSmithKline Dungarvan Ltd",
+    "source_url": "https://www.moph.gov.lb/en/Drugs/view/4445",
+    "verified_on": "2026-11-28",
+    "price": "137071.94",
+    "currency": "LBP",
+    "price_source": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/DrugsPublicPriceList/11-11-2026/WebMarketed20261111-19-11-2026.xls",
+    "price_date": "2026-11-19",
+    "label_url": "https://www.medicines.org.uk/emc/product/6512/smpc",
+    "label_verified_on": "2026-11-27",
+    "label_jurisdiction": "United Kingdom",
+    "description": "Film-coated paracetamol tablets for pain and fever.",
+    "uses": "Relief of mild to moderate pain and fever, including headache, toothache and cold or flu symptoms.",
+    "warnings": "Combining with other paracetamol products can cause overdose and serious liver injury. The label lists additional precautions for liver and kidney disease.",
+    "side_effects": "Very rare reports include serious skin reactions, severe allergy, low platelet counts and liver dysfunction."
+  },
+  {
+    "key": "lb-moph-9947",
+    "kind": "sourced",
+    "jurisdiction": "Lebanon",
+    "name": "PANADOL ADVANCE",
+    "strength": "500mg",
+    "generic_name": "Paracetamol",
+    "ingredients": [
+      {
+        "name": "Paracetamol",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "form": "Tablet, film coated",
+    "route": "Oral",
+    "release": "",
+    "pack_quantity": 72,
+    "pack_unit": "tablets",
+    "presentation": "72",
+    "manufacturer": "GlaxoSmithKline Dungarvan Ltd",
+    "source_url": "https://www.moph.gov.lb/en/Drugs/view/4445#:~:text=9947",
+    "verified_on": "2026-11-28",
+    "price": "389714.33",
+    "currency": "LBP",
+    "price_source": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/DrugsPublicPriceList/11-11-2026/WebMarketed20261111-19-11-2026.xls",
+    "price_date": "2026-11-19",
+    "label_url": "https://www.medicines.org.uk/emc/product/6512/smpc",
+    "label_verified_on": "2026-11-27",
+    "label_jurisdiction": "United Kingdom",
+    "description": "Film-coated paracetamol tablets for pain and fever.",
+    "uses": "Relief of mild to moderate pain and fever, including headache, toothache and cold or flu symptoms.",
+    "warnings": "Combining with other paracetamol products can cause overdose and serious liver injury. The label lists additional precautions for liver and kidney disease.",
+    "side_effects": "Very rare reports include serious skin reactions, severe allergy, low platelet counts and liver dysfunction."
+  }
+]

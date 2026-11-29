@@ -1,0 +1,776 @@
+[
+  {
+    "key": "demo-asterol-standard",
+    "kind": "demo",
+    "name": "Demo Asterol Standard",
+    "generic_name": "Asterol",
+    "ingredients": [
+      {
+        "name": "asterol",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "strength": "500 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 20,
+    "pack_unit": "tablets",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "90000",
+    "currency": "LBP",
+    "demo_quantity": 8
+  },
+  {
+    "key": "demo-asterol-value",
+    "kind": "demo",
+    "name": "Demo Asterol Value",
+    "generic_name": "Asterol",
+    "ingredients": [
+      {
+        "name": "asterol",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "strength": "500 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 20,
+    "pack_unit": "tablets",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Value Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "65000",
+    "currency": "LBP",
+    "demo_quantity": 5
+  },
+  {
+    "key": "demo-asterol-economy",
+    "kind": "demo",
+    "name": "Demo Asterol Economy",
+    "generic_name": "Asterol",
+    "ingredients": [
+      {
+        "name": "asterol",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "strength": "500 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 20,
+    "pack_unit": "tablets",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Economy Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "50000",
+    "currency": "LBP",
+    "demo_quantity": 0
+  },
+  {
+    "key": "demo-bellavir-standard",
+    "kind": "demo",
+    "name": "Demo Bellavir Standard",
+    "generic_name": "Bellavir",
+    "ingredients": [
+      {
+        "name": "bellavir",
+        "amount": "10",
+        "unit": "mg"
+      }
+    ],
+    "strength": "10 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 30,
+    "pack_unit": "tablets",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "180000",
+    "currency": "LBP",
+    "demo_quantity": 3
+  },
+  {
+    "key": "demo-bellavir-value",
+    "kind": "demo",
+    "name": "Demo Bellavir Value",
+    "generic_name": "Bellavir",
+    "ingredients": [
+      {
+        "name": "bellavir",
+        "amount": "10",
+        "unit": "mg"
+      }
+    ],
+    "strength": "10 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 30,
+    "pack_unit": "tablets",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Value Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "120000",
+    "currency": "LBP",
+    "demo_quantity": 4
+  },
+  {
+    "key": "demo-cinderol-standard",
+    "kind": "demo",
+    "name": "Demo Cinderol Standard",
+    "generic_name": "Cinderol",
+    "ingredients": [
+      {
+        "name": "cinderol",
+        "amount": "20",
+        "unit": "mg"
+      }
+    ],
+    "strength": "20 mg",
+    "form": "capsule",
+    "route": "oral",
+    "release": "delayed release",
+    "pack_quantity": 28,
+    "pack_unit": "capsules",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional capsule package for testing product search and price comparison.",
+    "price": "290000",
+    "currency": "LBP",
+    "demo_quantity": 6
+  },
+  {
+    "key": "demo-cinderol-value",
+    "kind": "demo",
+    "name": "Demo Cinderol Value",
+    "generic_name": "Cinderol",
+    "ingredients": [
+      {
+        "name": "cinderol",
+        "amount": "20",
+        "unit": "mg"
+      }
+    ],
+    "strength": "20 mg",
+    "form": "capsule",
+    "route": "oral",
+    "release": "delayed release",
+    "pack_quantity": 28,
+    "pack_unit": "capsules",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Value Labs",
+    "description": "Fictional capsule package for testing product search and price comparison.",
+    "price": "210000",
+    "currency": "LBP",
+    "demo_quantity": 0
+  },
+  {
+    "key": "demo-dovarin-standard",
+    "kind": "demo",
+    "name": "Demo Dovarin Standard",
+    "generic_name": "Dovarin",
+    "ingredients": [
+      {
+        "name": "dovarin",
+        "amount": "5",
+        "unit": "mg/ml"
+      }
+    ],
+    "strength": "5 mg/ml",
+    "form": "syrup",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 100,
+    "pack_unit": "ml",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional syrup package for testing product search and price comparison.",
+    "price": "103000",
+    "currency": "LBP",
+    "demo_quantity": 9
+  },
+  {
+    "key": "demo-dovarin-value",
+    "kind": "demo",
+    "name": "Demo Dovarin Value",
+    "generic_name": "Dovarin",
+    "ingredients": [
+      {
+        "name": "dovarin",
+        "amount": "5",
+        "unit": "mg/ml"
+      }
+    ],
+    "strength": "5 mg/ml",
+    "form": "syrup",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 100,
+    "pack_unit": "ml",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Value Labs",
+    "description": "Fictional syrup package for testing product search and price comparison.",
+    "price": "81000",
+    "currency": "LBP",
+    "demo_quantity": 2
+  },
+  {
+    "key": "demo-elmexa-standard",
+    "kind": "demo",
+    "name": "Demo Elmexa Standard",
+    "generic_name": "Elmexa",
+    "ingredients": [
+      {
+        "name": "elmexa",
+        "amount": "1",
+        "unit": "%"
+      }
+    ],
+    "strength": "1 %",
+    "form": "cream",
+    "route": "topical",
+    "release": "immediate release",
+    "pack_quantity": 30,
+    "pack_unit": "g",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional cream package for testing product search and price comparison.",
+    "price": "94000",
+    "currency": "LBP",
+    "demo_quantity": 3
+  },
+  {
+    "key": "demo-elmexa-value",
+    "kind": "demo",
+    "name": "Demo Elmexa Value",
+    "generic_name": "Elmexa",
+    "ingredients": [
+      {
+        "name": "elmexa",
+        "amount": "1",
+        "unit": "%"
+      }
+    ],
+    "strength": "1 %",
+    "form": "cream",
+    "route": "topical",
+    "release": "immediate release",
+    "pack_quantity": 30,
+    "pack_unit": "g",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Value Labs",
+    "description": "Fictional cream package for testing product search and price comparison.",
+    "price": "68000",
+    "currency": "LBP",
+    "demo_quantity": 1
+  },
+  {
+    "key": "demo-fennal-standard",
+    "kind": "demo",
+    "name": "Demo Fennal Standard",
+    "generic_name": "Fennal",
+    "ingredients": [
+      {
+        "name": "fennal",
+        "amount": "50",
+        "unit": "mcg"
+      }
+    ],
+    "strength": "50 mcg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 30,
+    "pack_unit": "tablets",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "138000",
+    "currency": "LBP",
+    "demo_quantity": 5
+  },
+  {
+    "key": "demo-fennal-value",
+    "kind": "demo",
+    "name": "Demo Fennal Value",
+    "generic_name": "Fennal",
+    "ingredients": [
+      {
+        "name": "fennal",
+        "amount": "50",
+        "unit": "mcg"
+      }
+    ],
+    "strength": "50 mcg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 30,
+    "pack_unit": "tablets",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Value Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "104000",
+    "currency": "LBP",
+    "demo_quantity": 2
+  },
+  {
+    "key": "demo-galenor-standard",
+    "kind": "demo",
+    "name": "Demo Galenor Standard",
+    "generic_name": "Galenor",
+    "ingredients": [
+      {
+        "name": "galenor",
+        "amount": "250",
+        "unit": "mg"
+      }
+    ],
+    "strength": "250 mg",
+    "form": "capsule",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 14,
+    "pack_unit": "capsules",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional capsule package for testing product search and price comparison.",
+    "price": "217000",
+    "currency": "LBP",
+    "demo_quantity": 4
+  },
+  {
+    "key": "demo-galenor-value",
+    "kind": "demo",
+    "name": "Demo Galenor Value",
+    "generic_name": "Galenor",
+    "ingredients": [
+      {
+        "name": "galenor",
+        "amount": "250",
+        "unit": "mg"
+      }
+    ],
+    "strength": "250 mg",
+    "form": "capsule",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 14,
+    "pack_unit": "capsules",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Value Labs",
+    "description": "Fictional capsule package for testing product search and price comparison.",
+    "price": "193000",
+    "currency": "LBP",
+    "demo_quantity": 2
+  },
+  {
+    "key": "demo-hespera-standard",
+    "kind": "demo",
+    "name": "Demo Hespera Standard",
+    "generic_name": "Hespera",
+    "ingredients": [
+      {
+        "name": "hespera",
+        "amount": "75",
+        "unit": "mg"
+      }
+    ],
+    "strength": "75 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "extended release",
+    "pack_quantity": 30,
+    "pack_unit": "tablets",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "301000",
+    "currency": "LBP",
+    "demo_quantity": 7
+  },
+  {
+    "key": "demo-hespera-value",
+    "kind": "demo",
+    "name": "Demo Hespera Value",
+    "generic_name": "Hespera",
+    "ingredients": [
+      {
+        "name": "hespera",
+        "amount": "75",
+        "unit": "mg"
+      }
+    ],
+    "strength": "75 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "extended release",
+    "pack_quantity": 30,
+    "pack_unit": "tablets",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Value Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "248000",
+    "currency": "LBP",
+    "demo_quantity": 3
+  },
+  {
+    "key": "demo-ivoral-standard",
+    "kind": "demo",
+    "name": "Demo Ivoral Standard",
+    "generic_name": "Ivoral",
+    "ingredients": [
+      {
+        "name": "ivoral",
+        "amount": "1",
+        "unit": "mg/ml"
+      }
+    ],
+    "strength": "1 mg/ml",
+    "form": "solution",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 60,
+    "pack_unit": "ml",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional solution package for testing product search and price comparison.",
+    "price": "79400",
+    "currency": "LBP",
+    "demo_quantity": 4
+  },
+  {
+    "key": "demo-ivoral-value",
+    "kind": "demo",
+    "name": "Demo Ivoral Value",
+    "generic_name": "Ivoral",
+    "ingredients": [
+      {
+        "name": "ivoral",
+        "amount": "1",
+        "unit": "mg/ml"
+      }
+    ],
+    "strength": "1 mg/ml",
+    "form": "solution",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 60,
+    "pack_unit": "ml",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Value Labs",
+    "description": "Fictional solution package for testing product search and price comparison.",
+    "price": "72000",
+    "currency": "LBP",
+    "demo_quantity": 4
+  },
+  {
+    "key": "demo-juniperol-standard",
+    "kind": "demo",
+    "name": "Demo Juniperol Standard",
+    "generic_name": "Juniperol",
+    "ingredients": [
+      {
+        "name": "juniperol",
+        "amount": "100",
+        "unit": "mg"
+      }
+    ],
+    "strength": "100 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 10,
+    "pack_unit": "tablets",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "70000",
+    "currency": "LBP",
+    "demo_quantity": 1
+  },
+  {
+    "key": "demo-juniperol-value",
+    "kind": "demo",
+    "name": "Demo Juniperol Value",
+    "generic_name": "Juniperol",
+    "ingredients": [
+      {
+        "name": "juniperol",
+        "amount": "100",
+        "unit": "mg"
+      }
+    ],
+    "strength": "100 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 10,
+    "pack_unit": "tablets",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Value Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "70000",
+    "currency": "LBP",
+    "demo_quantity": 3
+  },
+  {
+    "key": "demo-kestrelon-standard",
+    "kind": "demo",
+    "name": "Demo Kestrelon Standard",
+    "generic_name": "Kestrelon",
+    "ingredients": [
+      {
+        "name": "kestrelon",
+        "amount": "5",
+        "unit": "mg"
+      }
+    ],
+    "strength": "5 mg",
+    "form": "suppository",
+    "route": "rectal",
+    "release": "immediate release",
+    "pack_quantity": 10,
+    "pack_unit": "suppositories",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional suppository package for testing product search and price comparison.",
+    "price": "110000",
+    "currency": "LBP",
+    "demo_quantity": 4
+  },
+  {
+    "key": "demo-kestrelon-value",
+    "kind": "demo",
+    "name": "Demo Kestrelon Value",
+    "generic_name": "Kestrelon",
+    "ingredients": [
+      {
+        "name": "kestrelon",
+        "amount": "5",
+        "unit": "mg"
+      }
+    ],
+    "strength": "5 mg",
+    "form": "suppository",
+    "route": "rectal",
+    "release": "immediate release",
+    "pack_quantity": 10,
+    "pack_unit": "suppositories",
+    "prescription": true,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Value Labs",
+    "description": "Fictional suppository package for testing product search and price comparison.",
+    "price": "90000",
+    "currency": "LBP",
+    "demo_quantity": 2
+  },
+  {
+    "key": "demo-lunavel-standard",
+    "kind": "demo",
+    "name": "Demo Lunavel Standard",
+    "generic_name": "Lunavel",
+    "ingredients": [
+      {
+        "name": "lunavel",
+        "amount": "25",
+        "unit": "mg"
+      }
+    ],
+    "strength": "25 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 12,
+    "pack_unit": "tablets",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "65000",
+    "currency": "LBP",
+    "demo_quantity": 3
+  },
+  {
+    "key": "demo-asterol-lower-strength",
+    "kind": "demo",
+    "name": "Demo Asterol Lower Strength",
+    "generic_name": "Asterol",
+    "ingredients": [
+      {
+        "name": "asterol",
+        "amount": "250",
+        "unit": "mg"
+      }
+    ],
+    "strength": "250 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 20,
+    "pack_unit": "tablets",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "90000",
+    "currency": "LBP",
+    "demo_quantity": 8
+  },
+  {
+    "key": "demo-asterol-capsule",
+    "kind": "demo",
+    "name": "Demo Asterol Capsule",
+    "generic_name": "Asterol",
+    "ingredients": [
+      {
+        "name": "asterol",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "strength": "500 mg",
+    "form": "capsule",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 20,
+    "pack_unit": "capsules",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "90000",
+    "currency": "LBP",
+    "demo_quantity": 8
+  },
+  {
+    "key": "demo-asterol-larger-pack",
+    "kind": "demo",
+    "name": "Demo Asterol Larger Pack",
+    "generic_name": "Asterol",
+    "ingredients": [
+      {
+        "name": "asterol",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "strength": "500 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 40,
+    "pack_unit": "tablets",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "90000",
+    "currency": "LBP",
+    "demo_quantity": 8
+  },
+  {
+    "key": "demo-asterol-extended-release",
+    "kind": "demo",
+    "name": "Demo Asterol Extended Release",
+    "generic_name": "Asterol",
+    "ingredients": [
+      {
+        "name": "asterol",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "strength": "500 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "extended release",
+    "pack_quantity": 20,
+    "pack_unit": "tablets",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "90000",
+    "currency": "LBP",
+    "demo_quantity": 8
+  },
+  {
+    "key": "demo-asterol-incomplete",
+    "kind": "demo",
+    "name": "Demo Asterol Incomplete",
+    "generic_name": "Asterol",
+    "ingredients": [],
+    "strength": "500 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "",
+    "pack_quantity": 20,
+    "pack_unit": "tablets",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "",
+    "price": null,
+    "currency": "",
+    "demo_quantity": 8
+  },
+  {
+    "key": "demo-asterol-other-currency",
+    "kind": "demo",
+    "name": "Demo Asterol Other Currency",
+    "generic_name": "Asterol",
+    "ingredients": [
+      {
+        "name": "asterol",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "strength": "500 mg",
+    "form": "tablet",
+    "route": "oral",
+    "release": "immediate release",
+    "pack_quantity": 20,
+    "pack_unit": "tablets",
+    "prescription": false,
+    "jurisdiction": "University demo",
+    "manufacturer": "Fictional Standard Labs",
+    "description": "Fictional tablet package for testing product search and price comparison.",
+    "price": "0.76",
+    "currency": "USD",
+    "demo_quantity": 8
+  }
+]

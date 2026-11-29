@@ -185,7 +185,7 @@ export default function Dashboard({ user, api, onLogout }) {
             <LowStockAlerts api={api} user={user} onOpenInventory={() => { setActivePage('Inventory'); setMessage('') }} />
             <StockPrediction api={api} onOpenInventory={() => { setActivePage('Inventory'); setMessage('') }} />
           </>}
-          {activePage === 'AI Assistant' && <><p className="text-sm text-slate-600">Preview with sample data — planned for a later sprint.</p><AIAssistant onOpenFinder={() => setActivePage('Medicine Finder')} /></>}
+          {activePage === 'AI Assistant' && <AIAssistant api={api} />}
           {message && <div role="status" className="flex items-center justify-between gap-4 rounded-xl bg-white p-4 text-sm"><p>{message}</p><button aria-label="Dismiss message" onClick={() => setMessage('')} className="px-2 text-xl">×</button></div>}
         </main>
       </div>

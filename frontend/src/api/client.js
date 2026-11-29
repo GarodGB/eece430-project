@@ -1,3 +1,5 @@
+import { assistantProductPath } from './assistant.js'
+
 export class ApiError extends Error {
   constructor(message, status = 0) {
     super(message)
@@ -112,6 +114,12 @@ export function createApi(accessToken, onExpired, refreshToken) {
     purchaseOrders: (signal) => list('/api/reorder/orders/', { signal }),
     createPurchaseOrder: (payload) => request('/api/reorder/orders/', { method: 'POST', body: JSON.stringify(payload) }),
     updatePurchaseOrderStatus: (orderId, status, details = {}) => request(`/api/reorder/orders/${encodeURIComponent(orderId)}/`, { method: 'PATCH', body: JSON.stringify({ status, ...details }) }),
+    catalog: (kind, q, page, signal) => request(`/api/assistant/catalog/?${new URLSearchParams({ kind, q, page })}`, { signal }),
+    catalogProduct: (key, action, other, signal) => request(assistantProductPath(key, action, other), { signal }),
+    assistantChat: (message, kind, context, signal) => request('/api/assistant/chat/', {
+      method: 'POST', signal,
+      body: JSON.stringify({ message, kind, ...context }),
+    }),
     medicines: (search, signal) => list(`/api/medicines/?search=${encodeURIComponent(search)}`, { signal }),
     finder: (query, signal) => list(`/api/finder/?q=${encodeURIComponent(query)}`, { signal }),
     weeklyReport: (weeks, signal) => request(`/api/reports/weekly/?weeks=${encodeURIComponent(weeks)}`, { signal }),

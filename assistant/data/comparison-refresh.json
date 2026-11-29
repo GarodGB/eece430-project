@@ -1,0 +1,177 @@
+[
+  {
+    "key": "lb-moph-6029",
+    "kind": "sourced",
+    "jurisdiction": "Lebanon",
+    "name": "TALUSIN",
+    "strength": "0.4mg",
+    "generic_name": "Tamsulosin HCl",
+    "ingredients": [
+      {
+        "name": "Tamsulosin HCl",
+        "amount": "0.4",
+        "unit": "mg"
+      }
+    ],
+    "form": "Capsule, modified release",
+    "route": "Oral",
+    "release": "modified release",
+    "pack_quantity": 30,
+    "pack_unit": "capsules",
+    "presentation": "30",
+    "manufacturer": "Mediphar Laboratories",
+    "source_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=98",
+    "verified_on": "2026-11-27",
+    "price": "683439.90",
+    "currency": "LBP",
+    "price_source": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/DrugsPublicPriceList/11-11-2026/WebMarketed20261111-19-11-2026.xls",
+    "price_date": "2026-11-19",
+    "label_url": "https://medipharlabs.com/attachments/article/155/TALUSIN.pdf",
+    "label_jurisdiction": "Lebanon",
+    "label_verified_on": "2026-11-27",
+    "description": "Oral modified-release capsule containing 0.4 mg tamsulosin hydrochloride.",
+    "uses": "Treatment of urinary symptoms of benign prostatic enlargement in adult men.",
+    "warnings": "Blood pressure can drop when starting treatment or changing the dose. The leaflet advises telling the ophthalmologist before cataract surgery.",
+    "side_effects": "Reported effects include dizziness, fatigue, headache, low blood pressure on standing, and ejaculation changes."
+  },
+  {
+    "key": "lb-moph-6571",
+    "kind": "sourced",
+    "jurisdiction": "Lebanon",
+    "name": "PANTO TAD",
+    "strength": "20mg",
+    "generic_name": "Pantoprazole (sodium)",
+    "ingredients": [
+      {
+        "name": "Pantoprazole (sodium)",
+        "amount": "20",
+        "unit": "mg"
+      }
+    ],
+    "form": "Tablet, gastroresistant",
+    "route": "Oral",
+    "release": "gastro resistant",
+    "pack_quantity": 14,
+    "pack_unit": "tablets",
+    "presentation": "14",
+    "manufacturer": "Kr Ka, d.d, Novo Mesto",
+    "source_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=11",
+    "verified_on": "2026-11-27",
+    "price": "294301.51",
+    "currency": "LBP",
+    "price_source": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/DrugsPublicPriceList/11-11-2026/WebMarketed20261111-19-11-2026.xls",
+    "price_date": "2026-11-19"
+  },
+  {
+    "key": "lb-moph-7622",
+    "kind": "sourced",
+    "jurisdiction": "Lebanon",
+    "name": "PULOROS 28",
+    "strength": "20mg",
+    "generic_name": "Rabeprazole sodium",
+    "ingredients": [
+      {
+        "name": "Rabeprazole sodium",
+        "amount": "20",
+        "unit": "mg"
+      }
+    ],
+    "form": "Tablet, gastroresistant",
+    "route": "Oral",
+    "release": "gastro resistant",
+    "pack_quantity": 28,
+    "pack_unit": "tablets",
+    "presentation": "28",
+    "manufacturer": "Laboratorios Alter SA",
+    "source_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=15",
+    "verified_on": "2026-11-27",
+    "price": "706861.15",
+    "currency": "LBP",
+    "price_source": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/DrugsPublicPriceList/11-11-2026/WebMarketed20261111-19-11-2026.xls",
+    "price_date": "2026-11-19"
+  },
+  {
+    "key": "lb-moph-7773",
+    "kind": "sourced",
+    "jurisdiction": "Lebanon",
+    "name": "ESOMEP",
+    "strength": "40mg",
+    "generic_name": "Esomeprazole",
+    "ingredients": [
+      {
+        "name": "Esomeprazole",
+        "amount": "40",
+        "unit": "mg"
+      }
+    ],
+    "form": "Tablet, gastroresistant",
+    "route": "Oral",
+    "release": "gastro resistant",
+    "pack_quantity": 14,
+    "pack_unit": "tablets",
+    "presentation": "14",
+    "manufacturer": "Pharmaline under license from Sandoz GmbH, Austria",
+    "source_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=16",
+    "verified_on": "2026-11-27",
+    "price": "473301.54",
+    "currency": "LBP",
+    "price_source": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/DrugsPublicPriceList/11-11-2026/WebMarketed20261111-19-11-2026.xls",
+    "price_date": "2026-11-19"
+  },
+  {
+    "key": "lb-moph-7774",
+    "kind": "sourced",
+    "jurisdiction": "Lebanon",
+    "name": "ESOMEP",
+    "strength": "20mg",
+    "generic_name": "Esomeprazole",
+    "ingredients": [
+      {
+        "name": "Esomeprazole",
+        "amount": "20",
+        "unit": "mg"
+      }
+    ],
+    "form": "Tablet, gastroresistant",
+    "route": "Oral",
+    "release": "gastro resistant",
+    "pack_quantity": 14,
+    "pack_unit": "tablets",
+    "presentation": "14",
+    "manufacturer": "Pharmaline under license from Sandoz GmbH, Austria",
+    "source_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=15",
+    "verified_on": "2026-11-27",
+    "price": "414497.41",
+    "currency": "LBP",
+    "price_source": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/DrugsPublicPriceList/11-11-2026/WebMarketed20261111-19-11-2026.xls",
+    "price_date": "2026-11-19"
+  },
+  {
+    "key": "lb-moph-7775",
+    "kind": "sourced",
+    "jurisdiction": "Lebanon",
+    "name": "RAMEP",
+    "strength": "20mg",
+    "generic_name": "Rabeprazole (sodium)",
+    "ingredients": [
+      {
+        "name": "Rabeprazole (sodium)",
+        "amount": "20",
+        "unit": "mg"
+      }
+    ],
+    "form": "Tablet, gastroresistant",
+    "route": "Oral",
+    "release": "gastro resistant",
+    "pack_quantity": 14,
+    "pack_unit": "tablets",
+    "presentation": "14",
+    "manufacturer": "Pharmaline under license from Sandoz GmbH, Austria",
+    "source_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=15",
+    "verified_on": "2026-11-27",
+    "price": "497683.74",
+    "currency": "LBP",
+    "price_source": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/DrugsPublicPriceList/11-11-2026/WebMarketed20261111-19-11-2026.xls",
+    "price_date": "2026-11-19"
+  }
+]

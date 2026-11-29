@@ -1,0 +1,74 @@
+[
+  {
+    "product": "lb-moph-3740",
+    "candidate": "lb-moph-9945",
+    "evidence_url": "https://www.sfda.gov.sa/system/files/2022/SFDA-DrugsAAA.pdf",
+    "evidence_reference": "Saudi SFDA, November 2022, Paracetamol 500 mg tablet group, entries 04 ADOL and 07 PANADOL ADVANCE. Local pack details use the Lebanon registry. This foreign listing is supporting evidence only."
+  },
+  {
+    "product": "lb-moph-9945",
+    "candidate": "lb-moph-3740",
+    "evidence_url": "https://www.sfda.gov.sa/system/files/2022/SFDA-DrugsAAA.pdf",
+    "evidence_reference": "Saudi SFDA, November 2022, Paracetamol 500 mg tablet group, entries 04 ADOL and 07 PANADOL ADVANCE. Local pack details use the Lebanon registry. This foreign listing is supporting evidence only."
+  },
+  {
+    "product": "lb-moph-3740",
+    "candidate": "lb-moph-9947",
+    "evidence_url": "https://www.sfda.gov.sa/system/files/2022/SFDA-DrugsAAA.pdf",
+    "evidence_reference": "Saudi SFDA, November 2022, Paracetamol 500 mg tablet group, entries 04 ADOL and 07 PANADOL ADVANCE. Local pack details use the Lebanon registry. This foreign listing is supporting evidence only."
+  },
+  {
+    "product": "lb-moph-9947",
+    "candidate": "lb-moph-3740",
+    "evidence_url": "https://www.sfda.gov.sa/system/files/2022/SFDA-DrugsAAA.pdf",
+    "evidence_reference": "Saudi SFDA, November 2022, Paracetamol 500 mg tablet group, entries 04 ADOL and 07 PANADOL ADVANCE. Local pack details use the Lebanon registry. This foreign listing is supporting evidence only."
+  },
+  {
+    "product": "lb-moph-3740",
+    "candidate": "lb-moph-9941",
+    "evidence_url": "https://www.sfda.gov.sa/system/files/2022/SFDA-DrugsAAA.pdf",
+    "evidence_reference": "Saudi SFDA, November 2022, Paracetamol 500 mg tablet group, entries 04 ADOL and 07 PANADOL ADVANCE. Local pack details use the Lebanon registry. This foreign listing is supporting evidence only."
+  },
+  {
+    "product": "lb-moph-9941",
+    "candidate": "lb-moph-3740",
+    "evidence_url": "https://www.sfda.gov.sa/system/files/2022/SFDA-DrugsAAA.pdf",
+    "evidence_reference": "Saudi SFDA, November 2022, Paracetamol 500 mg tablet group, entries 04 ADOL and 07 PANADOL ADVANCE. Local pack details use the Lebanon registry. This foreign listing is supporting evidence only."
+  },
+  {
+    "product": "lb-moph-3740",
+    "candidate": "lb-moph-7307",
+    "evidence_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=152",
+    "evidence_reference": "Lebanon MoPH first edition, PDF page 152, paracetamol 500 mg group, product codes 3740 and 7307. Historical grouping used as evidence for review. The historical DOLOPAN listing shows 20 tablets, while the current catalog shows 24 under the same registration 96597/12."
+  },
+  {
+    "product": "lb-moph-7307",
+    "candidate": "lb-moph-3740",
+    "evidence_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=152",
+    "evidence_reference": "Lebanon MoPH first edition, PDF page 152, paracetamol 500 mg group, product codes 3740 and 7307. Historical grouping used as evidence for review. The historical DOLOPAN listing shows 20 tablets, while the current catalog shows 24 under the same registration 96597/12."
+  },
+  {
+    "product": "lb-moph-3740",
+    "candidate": "lb-moph-4537",
+    "evidence_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=152",
+    "evidence_reference": "Lebanon MoPH first edition, PDF page 152, paracetamol 500 mg group, product codes 3740 and 4537. Historical grouping used as evidence for review."
+  },
+  {
+    "product": "lb-moph-4537",
+    "candidate": "lb-moph-3740",
+    "evidence_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=152",
+    "evidence_reference": "Lebanon MoPH first edition, PDF page 152, paracetamol 500 mg group, product codes 3740 and 4537. Historical grouping used as evidence for review."
+  },
+  {
+    "product": "lb-moph-3740",
+    "candidate": "lb-moph-4617",
+    "evidence_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=152",
+    "evidence_reference": "Lebanon MoPH first edition, PDF page 152, paracetamol 500 mg group, product codes 3740 and 4617. Historical grouping used as evidence for review."
+  },
+  {
+    "product": "lb-moph-4617",
+    "candidate": "lb-moph-3740",
+    "evidence_url": "https://moph.gov.lb/userfiles/files/HealthCareSystem/Pharmaceuticals/LebanonSubstitutionDrugList/SubstitutionDrugListFE2015.pdf#page=152",
+    "evidence_reference": "Lebanon MoPH first edition, PDF page 152, paracetamol 500 mg group, product codes 3740 and 4617. Historical grouping used as evidence for review."
+  }
+]

@@ -1,0 +1,90 @@
+[
+  {
+    "key": "us-ndc-50580-378-06",
+    "kind": "sourced",
+    "name": "Tylenol Extra Strength",
+    "generic_name": "Acetaminophen",
+    "ingredients": [
+      {
+        "name": "Acetaminophen",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "strength": "500 mg",
+    "form": "Tablet, film coated",
+    "route": "Oral",
+    "pack_quantity": 100,
+    "pack_unit": "tablets",
+    "jurisdiction": "United States",
+    "prescription": false,
+    "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=17cfa99d-abb2-4d77-9e0e-e77109fbb61a",
+    "verified_on": "2026-11-27",
+    "label_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=17cfa99d-abb2-4d77-9e0e-e77109fbb61a",
+    "label_jurisdiction": "United States",
+    "label_verified_on": "2026-11-27",
+    "description": "Film-coated acetaminophen caplets.",
+    "uses": "Temporary relief of minor pain and fever.",
+    "warnings": "Overdose or use with other acetaminophen products can cause severe liver injury. The label lists precautions for alcohol use, liver disease and warfarin.",
+    "side_effects": "Serious skin reactions are possible, including redness, rash and blistering."
+  },
+  {
+    "key": "us-ndc-49035-175-15",
+    "kind": "sourced",
+    "name": "Equate Acetaminophen Extra Strength",
+    "generic_name": "Acetaminophen",
+    "ingredients": [
+      {
+        "name": "Acetaminophen",
+        "amount": "500",
+        "unit": "mg"
+      }
+    ],
+    "strength": "500 mg",
+    "form": "Tablet, film coated",
+    "route": "Oral",
+    "pack_quantity": 50,
+    "pack_unit": "tablets",
+    "jurisdiction": "United States",
+    "prescription": false,
+    "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=78874258-16cc-40b5-9e15-5943eddfce94",
+    "verified_on": "2026-11-27",
+    "label_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=78874258-16cc-40b5-9e15-5943eddfce94",
+    "label_jurisdiction": "United States",
+    "label_verified_on": "2026-11-27",
+    "description": "Film-coated acetaminophen caplets.",
+    "uses": "Temporary relief of minor pain and fever.",
+    "warnings": "Overdose or use with other acetaminophen products can cause severe liver injury. The label lists precautions for alcohol use, liver disease and warfarin.",
+    "side_effects": "Serious skin reactions are possible, including redness, rash and blistering.",
+    "manufacturer": "LNK International, Inc."
+  },
+  {
+    "key": "us-ndc-58151-354-77",
+    "kind": "sourced",
+    "name": "Norvasc",
+    "generic_name": "Amlodipine (as besylate)",
+    "ingredients": [
+      {
+        "name": "Amlodipine (as besylate)",
+        "amount": "5",
+        "unit": "mg"
+      }
+    ],
+    "strength": "5 mg",
+    "form": "Tablet",
+    "route": "Oral",
+    "pack_quantity": 90,
+    "pack_unit": "tablets",
+    "jurisdiction": "United States",
+    "prescription": true,
+    "source_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7367289c-b0b0-466a-83e2-558e2985c29f",
+    "verified_on": "2026-11-27",
+    "label_url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=7367289c-b0b0-466a-83e2-558e2985c29f",
+    "label_jurisdiction": "United States",
+    "label_verified_on": "2026-11-27",
+    "description": "Amlodipine calcium-channel blocker tablet.",
+    "uses": "Treatment of hypertension and selected forms of coronary artery disease.",
+    "warnings": "Low blood pressure is possible. In severe obstructive coronary disease, angina or heart attack can occur after initiation or a dose increase.",
+    "side_effects": "Oedema is the most common dose-related reaction. Nausea, fatigue and sleepiness are also reported."
+  }
+]

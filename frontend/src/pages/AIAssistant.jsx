@@ -1,285 +1,393 @@
 import { useEffect, useRef, useState } from 'react'
+import { assistantIntent, prompts, resultMessage } from '../api/assistant'
 
-const initialMessages = [
-  {
-    role: 'user',
-    text: 'Can you help me find a lower-cost alternative to Panadol Extra?',
-  },
-  {
-    role: 'assistant',
-    text: 'I can help compare options. First, confirm the exact product and pack size.',
-  },
-]
+const actionStyle = 'rounded-lg border border-teal-600 px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50 disabled:opacity-50'
+const unknown = 'Unknown'
 
-export default function AIAssistant({ onOpenFinder }) {
-  const [messages, setMessages] = useState(initialMessages)
+function ingredientNames(product) {
+  return product.ingredients.map(({ name, amount, unit }) => `${name} ${amount} ${unit}`).join(', ') || unknown
+}
+
+function Evidence({ url, date, children }) {
+  if (!url) return null
+  return <a href={url} target="_blank" rel="noreferrer" className="text-teal-800 underline">
+    {children}{date && ` (${date})`}
+  </a>
+}
+
+function ProductCard({ product, focus }) {
+  const demo = product.kind === 'demo'
+  return <article className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+    <h3 className="font-bold">{product.name} {product.strength}</h3>
+    {demo && <p className="font-semibold text-amber-800">Synthetic demo product</p>}
+    {focus === 'ingredients' ? <p>Active ingredients and strength · {ingredientNames(product)}</p> :
+      focus === 'warnings' ? <>
+        <p>Warnings · {product.warnings || unknown}</p>
+        <p>Important side effects · {product.side_effects || unknown}</p>
+      </> : <>
+        <p>{product.description || 'Description unavailable.'}</p>
+        {focus === 'candidate' && <>
+          <p>Manufacturer · {product.manufacturer || unknown}</p>
+          <p>Active ingredients and strength · {ingredientNames(product)}</p>
+          <p>Route · {product.route || unknown} · Release · {product.release || unknown}</p>
+        </>}
+        {focus === 'details' && <>
+          <p>Active ingredients and strength · {ingredientNames(product)}</p>
+          <p>Generic name · {product.generic_name || unknown}</p>
+          <p>Route · {product.route || unknown} · Release · {product.release || unknown}</p>
+          <p>Manufacturer · {product.manufacturer || unknown}</p>
+          <p>Uses · {product.uses || unknown}</p>
+          <p>Warnings · {product.warnings || unknown}</p>
+          <p>Important side effects · {product.side_effects || unknown}</p>
+          <p>Prescription in {product.jurisdiction || 'this market'} · {product.prescription === null ? unknown : product.prescription ? 'Required' : 'OTC'}</p>
+        </>}
+        <p>{product.form || 'Unknown form'} · {product.pack_quantity ? `${product.pack_quantity} ${product.pack_unit}` : product.presentation || 'Pack size unknown'}</p>
+        <p>{demo ? 'Synthetic pack price' : 'Published pack price'} · {product.price ? `${product.currency} ${product.price}` : unknown}</p>
+        {demo ? <p>Simulated sellable quantity · {product.simulated_available ?? unknown}</p> : <p>
+          {product.stocked ? 'Stocked in your pharmacy' : product.inventory_linked ? 'Not stocked in your pharmacy' : 'No confirmed inventory link'}
+          {' · Available to sell · '}{product.inventory_linked ? product.available_to_sell : unknown}
+        </p>}
+      </>}
+    {!demo && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+      <Evidence url={product.source_url} date={product.verified_on}>{product.jurisdiction} product source</Evidence>
+      <Evidence url={product.label_url} date={product.label_verified_on}>{product.label_jurisdiction} regulatory label</Evidence>
+      <Evidence url={product.price_source} date={product.price_date}>Price snapshot</Evidence>
+    </div>}
+  </article>
+}
+
+function Comparison({ result }) {
+  const { comparison, verification, evidence, match, exclusion_reasons: exclusions } = result
+  const difference = Number(comparison?.difference)
+  return <div className="space-y-1 px-2 py-2 text-sm">
+    <p className="font-semibold">{verification === 'verified' ? 'Reviewer-approved substitution' :
+      verification === 'rejected' ? 'Substitution review rejected' :
+        verification === 'demo' ? 'Demo comparison only' : 'Unverified — Pharmacist review required'}</p>
+    {match && <p>{match.reason}</p>}
+    {match?.evidence_url && <Evidence url={match.evidence_url}>{match.evidence_reference}</Evidence>}
+    {exclusions?.length > 0 && <ul className="list-disc pl-5">
+      {exclusions.map(reason => <li key={reason}>{reason}</li>)}
+    </ul>}
+    {comparison?.basis === 'unit' ? <p>
+      Different pack sizes ({comparison.reference_quantity} vs {comparison.candidate_quantity} {comparison.unit}).
+      {' '}Published unit prices · {comparison.currency} {comparison.reference_unit_price} vs {comparison.candidate_unit_price}
+      {' '}per unit. Difference per unit · {comparison.currency} {comparison.difference} ({comparison.percent}%).
+    </p> : comparison ? <p>{difference === 0 ? (verification === 'demo' ? 'Same simulated pack price.' : 'Same published pack price.') :
+      `${verification === 'demo' ? 'Simulated ' : ''}${difference > 0 ? 'Savings' : 'Higher cost'} per pack · ${comparison.currency} ${comparison.difference.replace(/^-/, '')} (${comparison.percent.replace(/^-/, '')}%)`}</p> :
+      result.comparison_reason && <p>{result.comparison_reason}</p>}
+    {evidence && <Evidence url={evidence.url} date={evidence.reviewed_on}>{evidence.reference}</Evidence>}
+  </div>
+}
+
+function Answer({ action, result }) {
+  const groups = action === 'alternatives' ? [
+    ['Pharmacist-approved substitutions', result.results.filter(row => row.verification === 'verified')],
+    ['Potentially comparable products — review required', result.results.filter(row => row.verification === 'unverified')],
+    ['Synthetic demo comparisons', result.results.filter(row => row.verification === 'demo')],
+  ] : [[null, result.results || []]]
+  return <div className="space-y-3">
+    <ProductCard product={result.product} focus={action === 'alternatives' ? 'candidate' : action} />
+    {result.candidate && <>
+      <ProductCard product={result.candidate} />
+      <Comparison result={result} />
+    </>}
+    {result.results && ['cheaper', 'available'].includes(action) && <p>{resultMessage(action, result)}</p>}
+    {action === 'details' && result.results?.length > 0 && <h3 className="font-semibold">Lower-priced catalog matches</h3>}
+    {['details', 'cheaper', 'available', 'alternatives'].includes(action) && groups.map(([heading, rows]) =>
+      rows.length > 0 && <section key={heading || action} className="space-y-3">
+        {heading && <h3 className="font-semibold">{heading}</h3>}
+        {rows.map((row) => <div key={row.product.key}>
+          <ProductCard product={row.product} focus="candidate" />
+          <Comparison result={row} />
+        </div>)}
+      </section>)}
+    {action === 'alternatives' && !result.results.length && <p className="text-sm">
+      {result.missing_fields?.length
+        ? `Missing comparison information: ${result.missing_fields.map(field => field.replaceAll('_', ' ')).join(', ')}.`
+        : 'No active saved relationship meets the comparison criteria.'}
+    </p>}
+    {['cheaper', 'available', 'alternatives'].includes(action) && result.exclusions?.length > 0 &&
+      <details className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
+        <summary className="cursor-pointer font-semibold">Why other products were excluded</summary>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          {result.exclusions.map(({ name, reasons }, index) => <li key={`${name}-${index}`}>{name} · {reasons.join(' ')}</li>)}
+        </ul>
+      </details>}
+  </div>
+}
+
+function Overview({ overview, busy, inspect, changePage }) {
+  return <div className="space-y-2">
+    {overview.entries.map(({ product, candidate, candidate_count: count, approved_count: approved,
+      missing_fields: missing, ...comparison }) =>
+      <article key={`${product.key}:${candidate?.key || ''}`} className="space-y-1 rounded-lg border bg-white p-3 text-sm">
+        <h3 className="font-semibold">{product.name} {product.strength}</h3>
+        <p>{product.form} · {product.pack_quantity ? `${product.pack_quantity} ${product.pack_unit}` : 'Pack size unknown'}</p>
+        {overview.mode === 'with_comparisons' && <p>{count} comparison candidates · {approved} pharmacist-approved
+          {product.kind === 'sourced' && ` · ${count - approved} unverified`}</p>}
+        {overview.mode === 'without_comparisons' && <p>{missing.length
+          ? `Missing evidence: ${missing.map(field => field.replaceAll('_', ' ')).join(', ')}.`
+          : 'No current saved comparison met the catalog criteria.'}</p>}
+        {candidate && <>
+          <ProductCard product={candidate} focus="candidate" />
+          <Comparison result={comparison} />
+        </>}
+        <button type="button" className={actionStyle} disabled={busy} onClick={() => inspect(product,
+          ['ingredient_search', 'product_search'].includes(overview.mode) ? 'details' : 'alternatives')}>
+          {['ingredient_search', 'product_search'].includes(overview.mode) ? 'Inspect package' : 'Inspect candidates'} · {product.name}
+        </button>
+      </article>)}
+    {(overview.page > 1 || overview.has_more) && <nav aria-label="Conversation result pages" className="flex gap-2">
+      <button type="button" className={actionStyle} disabled={busy || overview.page === 1} onClick={() => changePage(overview.page - 1)}>Previous results</button>
+      <span className="self-center text-xs">Page {overview.page}</span>
+      <button type="button" className={actionStyle} disabled={busy || !overview.has_more} onClick={() => changePage(overview.page + 1)}>Next results</button>
+    </nav>}
+  </div>
+}
+
+export default function AIAssistant({ api }) {
+  const [kind, setKind] = useState('sourced')
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState(null)
+  const [searchError, setSearchError] = useState('')
+  const [selected, setSelected] = useState(null)
+  const [chatContext, setChatContext] = useState({})
+  const [picking, setPicking] = useState(false)
+  const [pendingAction, setPendingAction] = useState(null)
+  const [pendingQuestion, setPendingQuestion] = useState('')
   const [input, setInput] = useState('')
-  const [chatTitle, setChatTitle] = useState('Panadol alternatives')
-  const [showProduct, setShowProduct] = useState(true)
-  const chatRef = useRef(null)
+  const [messages, setMessages] = useState([])
+  const [busy, setBusy] = useState(false)
+  const active = useRef(null)
+  const log = useRef(null)
 
   useEffect(() => {
-    const chat = chatRef.current
-    if (chat) chat.scrollTop = chat.scrollHeight
-  }, [messages])
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const result = await api.catalog(kind, query, page, controller.signal)
+        if (!controller.signal.aborted) {
+          setSearch(result)
+          setSearchError('')
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) setSearchError(error.message)
+      }
+    }, 180)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [api, kind, query, page])
 
-  function sendMessage(text) {
-    const trimmed = text.trim()
-    if (!trimmed) return
+  useEffect(() => () => active.current?.abort(), [])
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight
+  }, [messages, busy])
 
-    setMessages((previous) => [
-      ...previous,
-      { role: 'user', text: trimmed },
-      {
-        role: 'assistant',
-        text: 'Demo response: your message was received. Live AI answers and inventory lookup are not connected yet.',
-      },
-    ])
-    setInput('')
+  function say(text) {
+    setMessages((previous) => [...previous, { text }])
   }
 
-  function startConversation(title = 'New conversation') {
-    setChatTitle(title)
+  function changeSearch(value) {
+    if (value === query && page === 1) return
+    setSearch(null)
+    setSearchError('')
+    setPage(1)
+    setQuery(value)
+  }
+
+  function reset(nextKind) {
+    active.current?.abort()
+    active.current = null
+    setBusy(false)
+    setSelected(null)
+    setChatContext({})
+    setPicking(false)
+    setPendingAction(null)
+    setPendingQuestion('')
     setMessages([])
-    setShowProduct(false)
     setInput('')
+    if (nextKind !== kind) {
+      setSearch(null)
+      setSearchError('')
+    }
+    changeSearch('')
+    setKind(nextKind)
   }
 
-  const actionStyle =
-    'rounded-lg border border-teal-600 px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50'
+  async function ask(action, text, product = selected, other) {
+    if (text) setMessages((previous) => [...previous, { text, user: true }])
+    if (!product) {
+      setPendingAction(action)
+      say('Search for a medicine and select the exact package.')
+      return
+    }
+    if (action === 'compare' && !other) {
+      setPicking(true)
+      say('Select a second package from the catalog to compare prices.')
+      return
+    }
+    setPicking(false)
+    active.current?.abort()
+    const controller = new AbortController()
+    active.current = controller
+    setBusy(true)
+    try {
+      const result = await api.catalogProduct(product.key, action, other, controller.signal)
+      if (!controller.signal.aborted) {
+        if (result.candidate) {
+          setChatContext({ selected_key: product.key, alternative_key: result.candidate.key,
+            focused_key: result.candidate.key })
+        } else if (action === 'cheaper') {
+          const otherKey = result.results?.length === 1 ? result.results[0].product.key : ''
+          setChatContext({ selected_key: product.key, alternative_key: otherKey, focused_key: otherKey || product.key })
+        }
+        setMessages((previous) => [...previous, { action, result }])
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) say(error.message)
+    } finally {
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
 
-  return (
-    <div className="space-y-6 text-[#142440]">
-      <header>
-        <h1 className="text-2xl font-bold sm:text-3xl">
-          Your pharmacy copilot
-        </h1>
-        <p className="mt-1 text-[#6A7C94]">Quick answers. Clear next steps.</p>
-      </header>
+  function choose(product) {
+    if (picking) {
+      void ask('compare', `Compare with ${product.name}`, selected, product.key)
+      return
+    }
+    setSelected(product)
+    setChatContext({ selected_key: product.key })
+    setPendingAction(null)
+    if (pendingQuestion) {
+      setPendingQuestion('')
+      void askChat(pendingQuestion, { selected_key: product.key })
+    } else {
+      void ask(pendingAction || 'details', `Selected ${product.name}`, product)
+    }
+  }
 
-      <div className="grid gap-4 xl:grid-cols-[210px_minmax(0,1fr)_240px]">
-        <aside className="flex flex-col rounded-2xl border border-slate-200 bg-white p-3">
-          <button
-            type="button"
-            onClick={() => startConversation()}
-            className="rounded-lg bg-[#0B827B] px-4 py-3 text-sm font-bold text-white"
-          >
-            + New conversation
-          </button>
+  function send(event) {
+    event.preventDefault()
+    const text = input.trim()
+    if (!text || busy) return
+    setInput('')
+    setMessages(previous => [...previous, { text, user: true }])
+    void askChat(text, { selected_key: selected?.key, ...chatContext })
+  }
 
-          <h2 className="mb-3 mt-7 px-2 text-xs font-bold text-[#6A7C94]">
-            SAMPLE CHATS
-          </h2>
+  async function askChat(text, context, replaceIndex) {
+    setPendingQuestion('')
+    const controller = new AbortController()
+    active.current?.abort()
+    active.current = controller
+    setBusy(true)
+    try {
+      const reply = await api.assistantChat(text, kind, context, controller.signal)
+      if (controller.signal.aborted) return
+      if (reply.context) setChatContext(reply.context)
+      if (reply.result?.product && reply.result.product.key === reply.selected_key) setSelected(reply.result.product)
+      setPicking(Boolean(reply.pick_comparison))
+      if (reply.choices) setPendingQuestion(text)
+      const message = {
+        text: reply.answer, action: reply.action, result: reply.result, choices: reply.choices,
+        engine: reply.engine, overview: reply.overview, question: text, context,
+      }
+      setMessages(previous => replaceIndex === undefined ? [...previous, message]
+        : previous.map((entry, index) => index === replaceIndex ? message : entry))
+    } catch (error) {
+      if (controller.signal.aborted) return
+      const action = assistantIntent(text)
+      if (action && error.status !== 401) {
+        say('Conversational lookup is unavailable. Using the guided catalog.')
+        void ask(action)
+      } else {
+        say(error.message)
+      }
+    } finally {
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
 
-          {['Panadol alternatives', 'Inventory check', 'Medicine information'].map(
-            (title) => (
-              <button
-                key={title}
-                type="button"
-                onClick={() => {
-                  if (title === 'Panadol alternatives') {
-                    setChatTitle(title)
-                    setMessages(initialMessages)
-                    setShowProduct(true)
-                    setInput('')
-                  } else {
-                    startConversation(title)
-                  }
-                }}
-                className={`mb-2 rounded-lg border-l-4 p-3 text-left text-xs ${
-                  chatTitle === title
-                    ? 'border-teal-600 bg-[#E8F6F6]'
-                    : 'border-transparent hover:bg-slate-50'
-                }`}
-              >
-                <span className="font-bold">{title}</span>
-                <span className="mt-2 block text-[11px] text-[#6A7C94]">
-                  Demo conversation
-                </span>
+  return <div className="space-y-4 text-[#142440]">
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-2xl font-bold sm:text-3xl">Pharmacist Assistant</h1>
+      <button type="button" className={actionStyle} onClick={() => reset(kind)}>New conversation</button>
+    </header>
+    <div className="grid gap-4 lg:grid-cols-[minmax(245px,300px)_minmax(0,1fr)]">
+      <aside className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+        <label className="block text-sm font-semibold" htmlFor="assistant-catalog-kind">Catalog</label>
+        <select id="assistant-catalog-kind" value={kind} onChange={event => reset(event.target.value)}
+          className="w-full rounded-lg border border-slate-300 p-2 text-sm">
+          <option value="sourced">Sourced medicines</option>
+          <option value="demo">Synthetic demonstration</option>
+        </select>
+        {kind === 'demo' && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+          Fictional medicines, prices, and stock for the university demonstration.
+        </p>}
+        <label className="block text-sm font-semibold" htmlFor="assistant-search">{picking ? 'Find a second package' : 'Find a medicine'}</label>
+        <input id="assistant-search" value={query} maxLength={120} onChange={event => changeSearch(event.target.value)}
+          placeholder="Product, ingredient, or strength" className="w-full rounded-lg border border-slate-300 p-2 text-sm" />
+        {searchError ? <p role="alert" className="text-sm text-rose-700">{searchError}</p> :
+          !search ? <p role="status" className="text-sm text-slate-600">Searching…</p> :
+          search.results.length === 0 ? <p className="text-sm text-slate-600">No matching products.</p> :
+          <ul className="max-h-[400px] divide-y divide-slate-100 overflow-y-auto">
+            {search.results.map(product => <li key={product.key}>
+              <button type="button" disabled={busy || (picking && selected?.key === product.key)}
+                aria-pressed={selected?.key === product.key}
+                onClick={() => choose(product)}
+                className="w-full rounded-lg p-2 text-left text-sm hover:bg-teal-50 aria-pressed:bg-teal-50 disabled:opacity-50">
+                <span className="block font-semibold">{product.name} {product.strength}</span>
+                <span className="text-xs text-slate-600">{product.form}{product.pack_quantity ? ` · ${product.pack_quantity} ${product.pack_unit}` : ''}</span>
               </button>
-            )
-          )}
-
-          <div className="mt-auto rounded-lg bg-[#F5F7FA] p-3 text-xs">
-            <p className="font-bold">Preview mode</p>
-            <p className="mt-2 text-[#6A7C94]">Inventory not connected yet</p>
+            </li>)}
+          </ul>}
+        {(page > 1 || search?.has_more) && <nav aria-label="Catalog pages" className="flex gap-2">
+          <button type="button" className={actionStyle} disabled={page === 1} onClick={() => { setSearch(null); setPage(page - 1) }}>Previous</button>
+          <button type="button" className={actionStyle} disabled={!search?.has_more} onClick={() => { setSearch(null); setPage(page + 1) }}>Next</button>
+        </nav>}
+      </aside>
+      <section className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white">
+        <div className="border-b border-slate-200 p-4">
+          <p className="mb-3 text-sm font-semibold">{selected ? `${selected.name} ${selected.strength}` : 'Select an exact medicine package'}</p>
+          <div className="flex flex-wrap gap-2">
+            {prompts.map(([action, label]) => <button key={action} type="button" disabled={busy}
+              className={actionStyle} onClick={() => ask(action, label)}>{label}</button>)}
           </div>
-        </aside>
-
-        <section className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white">
-          <header className="flex items-center gap-3 border-b border-slate-200 p-5">
-            <span
-              aria-hidden="true"
-              className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#E6F6F6] text-2xl text-teal-700"
-            >
-              ✧
-            </span>
-            <div>
-              <h2 className="font-bold">Pharmacist Assistant</h2>
-              <p className="mt-1 text-xs text-[#6A7C94]">
-                Drug information & inventory support
-              </p>
-            </div>
-          </header>
-
-          <div
-            ref={chatRef}
-            className="h-[480px] overflow-y-auto p-5"
-          >
-            <p className="mb-6 text-center text-[11px] text-[#6A7C94]">
-              Demo conversation
-            </p>
-
-            <div role="log" aria-label="Conversation" aria-live="polite">
-              {messages.map((message, index) => (
-                <div key={index} className="mb-5">
-                  {message.role === 'assistant' && (
-                    <p className="mb-2 text-xs font-bold">
-                      ✧ PharmaLink AI · Demo
-                    </p>
-                  )}
-                  <div
-                    className={`max-w-[90%] whitespace-pre-wrap break-words rounded-xl px-4 py-3 text-sm leading-6 ${
-                      message.role === 'user'
-                        ? 'ml-auto bg-[#152540] text-white'
-                        : 'bg-[#F5F7FA]'
-                    }`}
-                  >
-                    {message.text}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {messages.length === 0 && (
-              <p className="py-8 text-center text-sm text-[#6A7C94]">
-                Type a message to try the conversation interface.
-              </p>
-            )}
-
-            {showProduct && (
-              <>
-                <article className="rounded-xl border border-slate-200 p-4">
-                  <h3 className="font-bold">Panadol Extra</h3>
-                  <p className="mt-1 text-xs text-[#6A7C94]">
-                    Sample product from your design
-                  </p>
-                  <div className="mt-4 grid grid-cols-2 gap-4 border-t border-slate-200 pt-4">
-                    <div>
-                      <p className="text-xs text-[#6A7C94]">Pack size</p>
-                      <p className="mt-2 text-sm font-bold">24 tablets</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-[#6A7C94]">Demo availability</p>
-                      <p className="mt-2 text-sm font-bold text-red-600">
-                        Out of stock
-                      </p>
-                    </div>
-                  </div>
-                </article>
-
-                <p className="mb-3 mt-5 text-sm">
-                  What would you like to check?
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => sendMessage('Show drug information for Panadol Extra.')}
-                    className={actionStyle}
-                  >
-                    Drug information
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => sendMessage('Compare prices for Panadol Extra.')}
-                    className={actionStyle}
-                  >
-                    Compare prices
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenFinder}
-                    className={actionStyle}
-                  >
-                    Find nearby stock
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              sendMessage(input)
-            }}
-            className="mx-4 mt-auto flex gap-2 rounded-xl border border-slate-200 p-2"
-          >
-            <input
-              aria-label="Message the pharmacy assistant"
-              placeholder="Ask your pharmacy assistant..."
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              className="min-w-0 flex-1 rounded-lg bg-[#F5F7FA] px-3 py-3 text-sm outline-none focus:ring-2 focus:ring-teal-600"
-            />
-            <button
-              type="submit"
-              disabled={!input.trim()}
-              aria-label="Send message"
-              className="rounded-lg bg-[#0B827B] px-4 text-xl text-white disabled:opacity-40"
-            >
-              ➤
-            </button>
-          </form>
-
-          <p className="p-3 text-center text-[10px] text-[#6A7C94]">
-            Demo only. AI can make mistakes. Verify medicine information.
-          </p>
-        </section>
-
-        <aside className="rounded-2xl border border-slate-200 bg-white p-4">
-          <h2 className="mb-5 text-xs font-bold text-[#6A7C94]">
-            QUICK ACTIONS
-          </h2>
-
-          {[
-            ['Check interactions', 'Review a medicine combination'],
-            ['Find alternatives', 'Compare equivalent products'],
-            ['Medicine finder', 'Check nearby pharmacies'],
-          ].map(([title, description]) => (
-            <button
-              key={title}
-              type="button"
-              onClick={() => {
-                if (title === 'Medicine finder') {
-                  onOpenFinder()
-                } else {
-                  setInput(
-                    title === 'Check interactions'
-                      ? 'Check interactions between '
-                      : 'Find alternatives for '
-                  )
-                }
+        </div>
+        <div ref={log} role="log" aria-label="Conversation" className="h-[450px] space-y-3 overflow-y-auto bg-slate-50 p-4">
+          {!messages.length && <p className="text-sm text-slate-600">Ask which medicines have comparison candidates, or choose a package to see its details.</p>}
+          {messages.map((message, index) => <div key={index} className="space-y-2">
+            {message.text && <p className={`max-w-fit whitespace-pre-line rounded-xl px-3 py-2 text-sm ${message.user ? 'ml-auto bg-teal-800 text-white' : 'bg-white'}`}>{message.text}</p>}
+            {message.engine && <p className="px-2 text-xs text-slate-600">
+              {message.engine === 'gemini' ? 'Gemini-assisted · PharmaLink catalog' : 'PharmaLink catalog'}
+            </p>}
+            {message.choices?.map(product => <button key={product.key} type="button" className={actionStyle}
+              disabled={busy} onClick={() => choose(product)}>
+              {product.name} {product.strength} · {product.form} · {product.pack_quantity} {product.pack_unit}
+            </button>)}
+            {message.result && <Answer action={message.action} result={message.result} />}
+            {message.overview && <Overview overview={message.overview} busy={busy}
+              inspect={(product, action) => {
+                setPendingQuestion('')
+                setPendingAction(null)
+                setSelected(product)
+                setChatContext({ selected_key: product.key })
+                void ask(action, `Inspect ${product.name}`, product)
               }}
-              className="mb-3 block w-full rounded-xl border border-slate-200 p-5 text-left hover:bg-teal-50"
-            >
-              <span className="block text-sm font-bold">{title}</span>
-              <span className="mt-2 block text-xs leading-5 text-[#6A7C94]">
-                {description}
-              </span>
-            </button>
-          ))}
-
-          <div className="mt-7 rounded-xl bg-[#E8F6F6] p-5">
-            <h3 className="text-xs font-bold text-teal-700">
-              Built for pharmacists
-            </h3>
-            <p className="mt-3 text-xs leading-5 text-[#6A7C94]">
-              Your inventory and medicine tools, in one conversation.
-            </p>
-          </div>
-        </aside>
-      </div>
+              changePage={nextPage => void askChat(message.question, { ...message.context, page: nextPage }, index)} />}
+          </div>)}
+          {busy && <p role="status" className="text-sm text-slate-600">Looking up catalog information…</p>}
+        </div>
+        <form onSubmit={send} className="flex gap-2 p-4">
+          <input aria-label="Ask the Pharmacist Assistant" value={input} onChange={event => setInput(event.target.value)}
+            maxLength={400} placeholder="Ask about warnings or cheaper alternatives"
+            className="min-w-0 flex-1 rounded-lg border border-slate-300 p-2 text-sm" />
+          <button className="rounded-lg bg-teal-800 px-4 text-sm font-bold text-white disabled:opacity-50" disabled={busy || !input.trim()}>Send</button>
+        </form>
+      </section>
     </div>
-  )
+  </div>
 }

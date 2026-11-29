@@ -1,0 +1,707 @@
+[
+  {
+    "key": "lb-moph-9941",
+    "expected": {
+      "name": "PANADOL ADVANCE",
+      "strength": "500mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "GlaxoSmithKline Dungarvan Ltd",
+      "ingredients": [
+        {
+          "name": "Paracetamol",
+          "amount": "500",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/6512/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Film-coated paracetamol tablets for pain and fever.",
+      "uses": "Relief of mild to moderate pain and fever, including headache, toothache and cold or flu symptoms.",
+      "warnings": "Combining with other paracetamol products can cause overdose and serious liver injury. The label lists additional precautions for liver and kidney disease.",
+      "side_effects": "Very rare reports include serious skin reactions, severe allergy, low platelet counts and liver dysfunction."
+    }
+  },
+  {
+    "key": "lb-moph-9945",
+    "expected": {
+      "name": "PANADOL ADVANCE",
+      "strength": "500mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "GlaxoSmithKline Dungarvan Ltd",
+      "ingredients": [
+        {
+          "name": "Paracetamol",
+          "amount": "500",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/6512/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Film-coated paracetamol tablets for pain and fever.",
+      "uses": "Relief of mild to moderate pain and fever, including headache, toothache and cold or flu symptoms.",
+      "warnings": "Combining with other paracetamol products can cause overdose and serious liver injury. The label lists additional precautions for liver and kidney disease.",
+      "side_effects": "Very rare reports include serious skin reactions, severe allergy, low platelet counts and liver dysfunction."
+    }
+  },
+  {
+    "key": "lb-moph-9947",
+    "expected": {
+      "name": "PANADOL ADVANCE",
+      "strength": "500mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "GlaxoSmithKline Dungarvan Ltd",
+      "ingredients": [
+        {
+          "name": "Paracetamol",
+          "amount": "500",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/6512/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Film-coated paracetamol tablets for pain and fever.",
+      "uses": "Relief of mild to moderate pain and fever, including headache, toothache and cold or flu symptoms.",
+      "warnings": "Combining with other paracetamol products can cause overdose and serious liver injury. The label lists additional precautions for liver and kidney disease.",
+      "side_effects": "Very rare reports include serious skin reactions, severe allergy, low platelet counts and liver dysfunction."
+    }
+  },
+  {
+    "key": "lb-moph-4699",
+    "expected": {
+      "name": "GLUCOPHAGE",
+      "strength": "850mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "Pharmaline Licensed by Merck Santé SAS, France",
+      "ingredients": [
+        {
+          "name": "Metformin HCl",
+          "amount": "850",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/7759/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Film-coated metformin hydrochloride tablets.",
+      "uses": "Treatment of type 2 diabetes when lifestyle measures are insufficient, as specified in the product label.",
+      "warnings": "Lactic acidosis is rare but serious. Severe kidney impairment is a contraindication. The label addresses dehydration, alcohol use and procedures involving iodinated contrast.",
+      "side_effects": "Digestive effects such as nausea, diarrhoea and abdominal discomfort are common early in treatment. Vitamin B12 can decrease."
+    }
+  },
+  {
+    "key": "lb-moph-5115",
+    "expected": {
+      "name": "GLUCOPHAGE XR",
+      "strength": "750mg",
+      "form": "Tablet, prolonged release",
+      "manufacturer": "Pharmaline Licensed by Merck Santé SAS, France",
+      "ingredients": [
+        {
+          "name": "Metformin HCl",
+          "amount": "750",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/6298/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Prolonged-release metformin hydrochloride tablets. The UK reference label uses the name Glucophage SR.",
+      "uses": "Treatment of type 2 diabetes when lifestyle measures are insufficient, as specified in the product label.",
+      "warnings": "Lactic acidosis is rare but serious. Severe kidney impairment is a contraindication. The label addresses dehydration, alcohol use and procedures involving iodinated contrast.",
+      "side_effects": "Digestive effects such as nausea, diarrhoea and abdominal discomfort are common early in treatment. Vitamin B12 can decrease."
+    }
+  },
+  {
+    "key": "lb-moph-5693",
+    "expected": {
+      "name": "GLUCOPHAGE XR",
+      "strength": "1000mg",
+      "form": "Tablet, prolonged release",
+      "manufacturer": "Pharmaline Licensed by Merck Santé SAS, France",
+      "ingredients": [
+        {
+          "name": "Metformin HCl",
+          "amount": "1000",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/6298/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Prolonged-release metformin hydrochloride tablets. The UK reference label uses the name Glucophage SR.",
+      "uses": "Treatment of type 2 diabetes when lifestyle measures are insufficient, as specified in the product label.",
+      "warnings": "Lactic acidosis is rare but serious. Severe kidney impairment is a contraindication. The label addresses dehydration, alcohol use and procedures involving iodinated contrast.",
+      "side_effects": "Digestive effects such as nausea, diarrhoea and abdominal discomfort are common early in treatment. Vitamin B12 can decrease."
+    }
+  },
+  {
+    "key": "lb-moph-6219",
+    "expected": {
+      "name": "GLUCOPHAGE XR",
+      "strength": "500mg",
+      "form": "Tablet, prolonged release",
+      "manufacturer": "Pharmaline Licensed by Merck Santé SAS, France",
+      "ingredients": [
+        {
+          "name": "Metformin HCl",
+          "amount": "500",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/6298/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Prolonged-release metformin hydrochloride tablets. The UK reference label uses the name Glucophage SR.",
+      "uses": "Treatment of type 2 diabetes when lifestyle measures are insufficient, as specified in the product label.",
+      "warnings": "Lactic acidosis is rare but serious. Severe kidney impairment is a contraindication. The label addresses dehydration, alcohol use and procedures involving iodinated contrast.",
+      "side_effects": "Digestive effects such as nausea, diarrhoea and abdominal discomfort are common early in treatment. Vitamin B12 can decrease."
+    }
+  },
+  {
+    "key": "lb-moph-4082",
+    "expected": {
+      "name": "SINGULAIR PEDIATRIC",
+      "strength": "4mg",
+      "form": "Tablet, chewable",
+      "manufacturer": "Organon Pharma (UK) Limited",
+      "ingredients": [
+        {
+          "name": "Montelukast (sodium)",
+          "amount": "4",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/6500/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Montelukast chewable tablet for asthma management.",
+      "uses": "The UK label describes asthma treatment and prevention of exercise-related bronchoconstriction for children aged 2 to 5 years.",
+      "warnings": "Use the prescribed rescue medicine for acute asthma attacks. Report new mood, behaviour or sleep changes to the prescriber.",
+      "side_effects": "Possible effects include headache and abdominal pain. Mood, behaviour and sleep effects have also been reported."
+    }
+  },
+  {
+    "key": "lb-moph-1057",
+    "expected": {
+      "name": "SINGULAIR (PEDIATRIC)",
+      "strength": "5mg",
+      "form": "Tablet, chewable",
+      "manufacturer": "Organon Pharma (UK) Limited",
+      "ingredients": [
+        {
+          "name": "Montelukast (sodium)",
+          "amount": "5",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/197/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Montelukast chewable tablet for asthma management.",
+      "uses": "The UK label describes asthma treatment and prevention of exercise-related bronchoconstriction for children aged 6 to 14 years.",
+      "warnings": "Use the prescribed rescue medicine for acute asthma attacks. Report new mood, behaviour or sleep changes to the prescriber.",
+      "side_effects": "Possible effects include headache and abdominal pain. Mood, behaviour and sleep effects have also been reported."
+    }
+  },
+  {
+    "key": "lb-moph-1058",
+    "expected": {
+      "name": "SINGULAIR",
+      "strength": "10mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "Organon Pharma (UK) Limited",
+      "ingredients": [
+        {
+          "name": "Montelukast (sodium)",
+          "amount": "10",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/198/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Montelukast film-coated tablet for asthma management.",
+      "uses": "The UK label describes asthma treatment and prevention of exercise-related bronchoconstriction for people aged 15 years and older.",
+      "warnings": "Use the prescribed rescue medicine for acute asthma attacks. Report new mood, behaviour or sleep changes to the prescriber.",
+      "side_effects": "Possible effects include headache and abdominal pain. Mood, behaviour and sleep effects have also been reported."
+    }
+  },
+  {
+    "key": "lb-moph-3588",
+    "expected": {
+      "name": "DIFLUCAN",
+      "strength": "50mg",
+      "form": "Capsule",
+      "manufacturer": "Fareva Amboise",
+      "ingredients": [
+        {
+          "name": "Fluconazole",
+          "amount": "50",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/5982/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Oral fluconazole antifungal capsule.",
+      "uses": "Treatment of specified fungal infections, including oral and oesophageal candidiasis.",
+      "warnings": "The label warns about serious liver injury, QT prolongation, serious skin reactions and important drug interactions.",
+      "side_effects": "Reported effects include headache, digestive symptoms, rash and elevated liver enzymes."
+    }
+  },
+  {
+    "key": "lb-moph-7137",
+    "expected": {
+      "name": "DIFLUCAN",
+      "strength": "150mg",
+      "form": "Capsule",
+      "manufacturer": "Fareva Amboise",
+      "ingredients": [
+        {
+          "name": "Fluconazole",
+          "amount": "150",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/1065/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Oral fluconazole antifungal capsule.",
+      "uses": "Treatment of specified susceptible fungal infections, including vaginal candidiasis when topical therapy is unsuitable.",
+      "warnings": "The label warns about serious liver injury, QT prolongation, serious skin reactions and important drug interactions.",
+      "side_effects": "Reported effects include headache, digestive symptoms, rash and elevated liver enzymes."
+    }
+  },
+  {
+    "key": "lb-moph-5734",
+    "expected": {
+      "name": "BRUFEN",
+      "strength": "400mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "Pharmaline Licensed by Abbott laboratories Ltd, UK",
+      "ingredients": [
+        {
+          "name": "Ibuprofen",
+          "amount": "400",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/files/pil.6713.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Film-coated ibuprofen tablets. Ibuprofen is a nonsteroidal anti-inflammatory drug.",
+      "uses": "The UK leaflet describes treatment of pain and inflammation, including symptoms from arthritis and musculoskeletal disorders.",
+      "warnings": "The leaflet warns about stomach or intestinal bleeding, cardiovascular risk, and harm in late pregnancy. It lists contraindications for prior NSAID hypersensitivity.",
+      "side_effects": "Possible effects include indigestion, nausea, headache and dizziness. Gastrointestinal bleeding and severe allergic reactions can occur."
+    }
+  },
+  {
+    "key": "lb-moph-5735",
+    "expected": {
+      "name": "BRUFEN",
+      "strength": "600mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "Pharmaline Licensed by Abbott laboratories Ltd, UK",
+      "ingredients": [
+        {
+          "name": "Ibuprofen",
+          "amount": "600",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/files/pil.6713.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Film-coated ibuprofen tablets. Ibuprofen is a nonsteroidal anti-inflammatory drug.",
+      "uses": "The UK leaflet describes treatment of pain and inflammation, including symptoms from arthritis and musculoskeletal disorders.",
+      "warnings": "The leaflet warns about stomach or intestinal bleeding, cardiovascular risk, and harm in late pregnancy. It lists contraindications for prior NSAID hypersensitivity.",
+      "side_effects": "Possible effects include indigestion, nausea, headache and dizziness. Gastrointestinal bleeding and severe allergic reactions can occur."
+    }
+  },
+  {
+    "key": "lb-moph-6947",
+    "expected": {
+      "name": "ZITHROMAX",
+      "strength": "250mg",
+      "form": "Capsule",
+      "manufacturer": "Haupt Pharma Latina SRL",
+      "ingredients": [
+        {
+          "name": "Azithromycin (dihydrate)",
+          "amount": "250",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://www.medicines.org.uk/emc/product/1073/smpc",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "United Kingdom",
+      "description": "Oral azithromycin capsule, a macrolide antibiotic.",
+      "uses": "Treatment of specified bacterial infections caused by organisms susceptible to azithromycin.",
+      "warnings": "The label warns about QT prolongation, serious allergy, liver injury and antibiotic-associated colitis.",
+      "side_effects": "Diarrhoea is very common. Nausea, abdominal discomfort and headache are also reported."
+    }
+  },
+  {
+    "key": "lb-moph-5087",
+    "expected": {
+      "name": "PROSTAFINE",
+      "strength": "0.4mg",
+      "form": "Capsule, modified release",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Tamsulosin HCl",
+          "amount": "0.4",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/bpi/wp-content/uploads/2020/05/Prostafine.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Tamsulosin hydrochloride modified-release capsule marketed by Benta.",
+      "uses": "Relief of urinary symptoms associated with benign prostatic enlargement.",
+      "warnings": "Blood pressure can fall on standing and may cause dizziness or fainting. The leaflet lists interactions with some other medicines.",
+      "side_effects": "Dizziness, headache and ejaculation changes are reported. Fainting and persistent painful erection are rare."
+    }
+  },
+  {
+    "key": "lb-moph-10441",
+    "expected": {
+      "name": "DOLOPAN",
+      "strength": "500mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Paracetamol",
+          "amount": "500",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/wp-content/uploads/Dolopan-insert.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Film-coated paracetamol tablets for pain and fever.",
+      "uses": "Relief of pain and fever, including headache, toothache and cold or flu symptoms.",
+      "warnings": "Avoid combining with other medicines containing paracetamol. Overdose can cause serious liver injury. The leaflet lists kidney and liver precautions.",
+      "side_effects": "Rare reports include severe allergy, severe skin reactions, blood-cell abnormalities and liver dysfunction."
+    }
+  },
+  {
+    "key": "lb-moph-10797",
+    "expected": {
+      "name": "DOLOPAN",
+      "strength": "500mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "Manufactured by Benta Lyon, France for Benta SAL",
+      "ingredients": [
+        {
+          "name": "Paracetamol",
+          "amount": "500",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/wp-content/uploads/Dolopan-insert.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Film-coated paracetamol tablets for pain and fever.",
+      "uses": "Relief of pain and fever, including headache, toothache and cold or flu symptoms.",
+      "warnings": "Avoid combining with other medicines containing paracetamol. Overdose can cause serious liver injury. The leaflet lists kidney and liver precautions.",
+      "side_effects": "Rare reports include severe allergy, severe skin reactions, blood-cell abnormalities and liver dysfunction."
+    }
+  },
+  {
+    "key": "lb-moph-5077",
+    "expected": {
+      "name": "TELMICARD 40",
+      "strength": "40mg",
+      "form": "Tablet",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Telmisartan",
+          "amount": "40",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/bpi/wp-content/uploads/2020/05/Telmicard.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Telmisartan tablet, an angiotensin II receptor blocker.",
+      "uses": "Treatment of high blood pressure.",
+      "warnings": "Blood pressure may fall when starting therapy, especially with dehydration or diuretic use. The leaflet warns against use in the second and third trimesters of pregnancy.",
+      "side_effects": "Reported effects include back pain, diarrhoea, sinus inflammation and respiratory infection."
+    }
+  },
+  {
+    "key": "lb-moph-5078",
+    "expected": {
+      "name": "TELMICARD 80",
+      "strength": "80mg",
+      "form": "Tablet",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Telmisartan",
+          "amount": "80",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/bpi/wp-content/uploads/2020/05/Telmicard.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Telmisartan tablet, an angiotensin II receptor blocker.",
+      "uses": "Treatment of high blood pressure.",
+      "warnings": "Blood pressure may fall when starting therapy, especially with dehydration or diuretic use. The leaflet warns against use in the second and third trimesters of pregnancy.",
+      "side_effects": "Reported effects include back pain, diarrhoea, sinus inflammation and respiratory infection."
+    }
+  },
+  {
+    "key": "lb-moph-7889",
+    "expected": {
+      "name": "VIOSTAN 80",
+      "strength": "80mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Valsartan",
+          "amount": "80",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/wp-content/uploads/Viostan-Insert.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Film-coated valsartan tablet, an angiotensin II receptor blocker.",
+      "uses": "Treatment of hypertension and selected patients with heart failure or following a recent heart attack.",
+      "warnings": "The leaflet warns about high potassium, low blood pressure and kidney impairment. Use is contraindicated in the second and third trimesters of pregnancy.",
+      "side_effects": "Possible effects include dizziness and fatigue. Low blood pressure and kidney effects are reported in some treated populations."
+    }
+  },
+  {
+    "key": "lb-moph-7890",
+    "expected": {
+      "name": "VIOSTAN 160",
+      "strength": "160mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Valsartan",
+          "amount": "160",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/wp-content/uploads/Viostan-Insert.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Film-coated valsartan tablet, an angiotensin II receptor blocker.",
+      "uses": "Treatment of hypertension and selected patients with heart failure or following a recent heart attack.",
+      "warnings": "The leaflet warns about high potassium, low blood pressure and kidney impairment. Use is contraindicated in the second and third trimesters of pregnancy.",
+      "side_effects": "Possible effects include dizziness and fatigue. Low blood pressure and kidney effects are reported in some treated populations."
+    }
+  },
+  {
+    "key": "lb-moph-7972",
+    "expected": {
+      "name": "VIOSTAN 40",
+      "strength": "40mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Valsartan",
+          "amount": "40",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/wp-content/uploads/Viostan-Insert.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Film-coated valsartan tablet, an angiotensin II receptor blocker.",
+      "uses": "Treatment of hypertension and selected patients with heart failure or following a recent heart attack.",
+      "warnings": "The leaflet warns about high potassium, low blood pressure and kidney impairment. Use is contraindicated in the second and third trimesters of pregnancy.",
+      "side_effects": "Possible effects include dizziness and fatigue. Low blood pressure and kidney effects are reported in some treated populations."
+    }
+  },
+  {
+    "key": "lb-moph-5081",
+    "expected": {
+      "name": "RABEZOL 20",
+      "strength": "20mg",
+      "form": "Tablet, enteric coated",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Rabeprazole sodium",
+          "amount": "20",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/bpi/wp-content/uploads/2020/06/Rabezol.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Enteric-coated rabeprazole sodium tablet, a proton pump inhibitor.",
+      "uses": "Treatment of reflux disease and certain ulcers, and use in selected conditions with excess gastric acid.",
+      "warnings": "The leaflet lists severe or persistent diarrhoea, allergic reactions and cautions for prolonged treatment.",
+      "side_effects": "Possible effects include headache, nausea, abdominal discomfort and diarrhoea. Severe allergy is rare.",
+      "prescription": true
+    }
+  },
+  {
+    "key": "lb-moph-5082",
+    "expected": {
+      "name": "RABEZOL 20",
+      "strength": "20mg",
+      "form": "Tablet, enteric coated",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Rabeprazole sodium",
+          "amount": "20",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/bpi/wp-content/uploads/2020/06/Rabezol.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Enteric-coated rabeprazole sodium tablet, a proton pump inhibitor.",
+      "uses": "Treatment of reflux disease and certain ulcers, and use in selected conditions with excess gastric acid.",
+      "warnings": "The leaflet lists severe or persistent diarrhoea, allergic reactions and cautions for prolonged treatment.",
+      "side_effects": "Possible effects include headache, nausea, abdominal discomfort and diarrhoea. Severe allergy is rare.",
+      "prescription": true
+    }
+  },
+  {
+    "key": "lb-moph-5083",
+    "expected": {
+      "name": "DIANORM 850",
+      "strength": "850mg",
+      "form": "Tablet, film coated",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Metformin HCl",
+          "amount": "850",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/wp-content/uploads/Dianorm-Insert.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Film-coated metformin hydrochloride tablet.",
+      "uses": "Treatment of type 2 diabetes when diet and exercise alone do not adequately control blood glucose.",
+      "warnings": "Lactic acidosis is rare but serious. Severe kidney impairment is a contraindication. See the leaflet for dehydration and iodinated-contrast precautions.",
+      "side_effects": "Digestive effects include nausea, diarrhoea, abdominal pain and loss of appetite. Vitamin B12 can decrease.",
+      "prescription": true
+    }
+  },
+  {
+    "key": "lb-moph-5084",
+    "expected": {
+      "name": "DIANORM XR 500",
+      "strength": "500mg",
+      "form": "Tablet, film coated, extended release",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Metformin HCl",
+          "amount": "500",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/wp-content/uploads/DianormXR-Insert.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Film-coated extended-release metformin hydrochloride tablet.",
+      "uses": "Treatment of type 2 diabetes. The leaflet also describes use with diet and exercise to reduce progression to diabetes in selected high-risk adults.",
+      "warnings": "Lactic acidosis is rare but serious, particularly with impaired kidney function. See the leaflet for dehydration, surgery and iodinated-contrast precautions.",
+      "side_effects": "Digestive symptoms may occur, particularly early in treatment. The leaflet also reports altered taste and reduced vitamin B12.",
+      "prescription": true
+    }
+  },
+  {
+    "key": "lb-moph-6031",
+    "expected": {
+      "name": "DIANORM XR 750",
+      "strength": "750mg",
+      "form": "Tablet, film coated, extended release",
+      "manufacturer": "Benta SAL",
+      "ingredients": [
+        {
+          "name": "Metformin HCl",
+          "amount": "750",
+          "unit": "mg"
+        }
+      ]
+    },
+    "fields": {
+      "label_url": "https://bpi.com.lb/wp-content/uploads/DianormXR-Insert.pdf",
+      "label_verified_on": "2026-11-27",
+      "label_jurisdiction": "Lebanon",
+      "description": "Film-coated extended-release metformin hydrochloride tablet.",
+      "uses": "Treatment of type 2 diabetes. The leaflet also describes use with diet and exercise to reduce progression to diabetes in selected high-risk adults.",
+      "warnings": "Lactic acidosis is rare but serious, particularly with impaired kidney function. See the leaflet for dehydration, surgery and iodinated-contrast precautions.",
+      "side_effects": "Digestive symptoms may occur, particularly early in treatment. The leaflet also reports altered taste and reduced vitamin B12.",
+      "prescription": true
+    }
+  }
+]
