@@ -3,6 +3,10 @@ import { assistantIntent, prompts, resultMessage } from '../api/assistant'
 
 const actionStyle = 'rounded-lg border border-teal-600 px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50 disabled:opacity-50'
 const unknown = 'Unknown'
+const toolLabels = {
+  inventory: 'Inventory and reservations', expiry: 'Expiry', forecasts: 'Stock forecasts',
+  sales: 'Point-of-sale records', purchase_orders: 'Purchase orders', suppliers: 'Suppliers', insurance: 'Daman claims',
+}
 
 function ingredientNames(product) {
   return product.ingredients.map(({ name, amount, unit }) => `${name} ${amount} ${unit}`).join(', ') || unknown
@@ -295,7 +299,7 @@ export default function AIAssistant({ api }) {
       if (reply.choices) setPendingQuestion(text)
       const message = {
         text: reply.answer, action: reply.action, result: reply.result, choices: reply.choices,
-        engine: reply.engine, overview: reply.overview, question: text, context,
+        engine: reply.engine, tools: reply.tools, overview: reply.overview, question: text, context,
       }
       setMessages(previous => replaceIndex === undefined ? [...previous, message]
         : previous.map((entry, index) => index === replaceIndex ? message : entry))
@@ -364,7 +368,10 @@ export default function AIAssistant({ api }) {
           {messages.map((message, index) => <div key={index} className="space-y-2">
             {message.text && <p className={`max-w-fit whitespace-pre-line rounded-xl px-3 py-2 text-sm ${message.user ? 'ml-auto bg-teal-800 text-white' : 'bg-white'}`}>{message.text}</p>}
             {message.engine && <p className="px-2 text-xs text-slate-600">
-              {message.engine === 'gemini' ? 'Gemini-assisted · PharmaLink catalog' : 'PharmaLink catalog'}
+              {message.engine === 'gemini' ? 'Gemini-assisted · PharmaLink' : 'PharmaLink · Gemini not used'}
+            </p>}
+            {message.tools?.length > 0 && <p className="px-2 text-xs text-slate-600">
+              Data queried · {message.tools.map(tool => toolLabels[tool] || tool).join(', ')}
             </p>}
             {message.choices?.map(product => <button key={product.key} type="button" className={actionStyle}
               disabled={busy} onClick={() => choose(product)}>

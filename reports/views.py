@@ -21,6 +21,10 @@ def money(value):
     return str(Decimal(value).quantize(CENTS))
 
 
+def sale_line_cost():
+    return ExpressionWrapper(F('quantity') * Coalesce('unit_cost', 'medicine__cost'), output_field=MONEY)
+
+
 @api_view(['GET'])
 @permission_classes([IsPharmacyOwner])
 def weekly_report(request):
@@ -55,7 +59,7 @@ def weekly_report(request):
 
     # 2) Cost of what was sold, per day: quantity x buying price on the day of the sale.
     #    Old sales saved before unit_cost existed use the medicine's current cost (marked estimated).
-    line_cost = ExpressionWrapper(F('quantity') * Coalesce('unit_cost', 'medicine__cost'), output_field=MONEY)
+    line_cost = sale_line_cost()
     cost_by_day = (
         SaleItem.objects
         .filter(sale__pharmacy=pharmacy, sale__created_at__gte=start)

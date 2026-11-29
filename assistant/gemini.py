@@ -1,9 +1,105 @@
 import json
 import logging
 import os
+import re
 
 logger = logging.getLogger(__name__)
 DEFAULT_MODEL = 'gemini-3.1-flash-lite'
+
+
+def small_talk(public_prompt, fallback):
+    """Only predefined, non-sensitive conversational cues reach this endpoint."""
+    key = os.environ.get('GEMINI_API_KEY', '').strip()
+    model = os.environ.get('GEMINI_MODEL', DEFAULT_MODEL).strip() or DEFAULT_MODEL
+    if key:
+        try:
+            answer = request_social(key, model, public_prompt)
+            if answer and len(answer) <= 350 and not re.search(r'\d|https?://|\b(?:stores?|locations?|nearby)\b', answer, re.I):
+                return answer, 'gemini', model
+        except Exception:
+            logger.warning('Gemini conversational response unavailable.')
+    return fallback, 'catalog', None
+
+
+def request_social(key, model, prompt):
+    from google import genai
+    from google.genai import types
+
+    with genai.Client(api_key=key, vertexai=False, http_options=types.HttpOptions(
+        timeout=12000, retry_options=types.HttpRetryOptions(attempts=1),
+    )) as client:
+        response = client.models.generate_content(
+            model=model, contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=('Reply naturally in one or two friendly sentences as the PharmaLink assistant '
+                                    'for pharmacy employees. For greetings invite the user to ask about their pharmacy. '
+                                    'For thanks, acknowledge briefly. For capabilities, only mention the medicine catalog, '
+                                    'inventory, documented alternatives and authorized reports. Give no facts about a '
+                                    'specific pharmacy, product, amount, person or location.'),
+                temperature=.3, max_output_tokens=180,
+                thinking_config=(types.ThinkingConfig(thinking_level='minimal') if model.startswith('gemini-3')
+                                 else types.ThinkingConfig(thinking_budget=0)),
+            ),
+        )
+    return (response.text or '').strip()
+
+
+def select_tools(vocabulary, allowed):
+    """Accept at most three unique calls with a per-tool argument enum."""
+    key = os.environ.get('GEMINI_API_KEY', '').strip()
+    model = os.environ.get('GEMINI_MODEL', DEFAULT_MODEL).strip() or DEFAULT_MODEL
+    if not key:
+        return [], None
+    try:
+        result = json.loads(request_tools(key, model, vocabulary, allowed))
+        if not isinstance(result, dict) or set(result) != {'calls'}:
+            return [], None
+        calls = result['calls']
+        if not isinstance(calls, list) or len(calls) > 3:
+            return [], None
+        seen = set()
+        for call in calls:
+            if not isinstance(call, dict) or set(call) != {'tool', 'view'}:
+                return [], None
+            tool, view = call['tool'], call['view']
+            if (not isinstance(tool, str) or not isinstance(view, str) or
+                    tool not in allowed or tool in seen or view not in allowed[tool]):
+                return [], None
+            seen.add(tool)
+        return calls, model
+    except Exception:
+        logger.warning('Gemini tool selection unavailable.')
+        return [], None
+
+
+def request_tools(key, model, vocabulary, allowed):
+    from google import genai
+    from google.genai import types
+
+    schema = {
+        'type': 'object', 'required': ['calls'],
+        'properties': {'calls': {'type': 'array', 'maxItems': 3, 'items': {
+            'type': 'object', 'required': ['tool', 'view'],
+            'properties': {'tool': {'type': 'string', 'enum': list(allowed)}, 'view': {'type': 'string'}},
+        }}},
+    }
+    with genai.Client(api_key=key, vertexai=False, http_options=types.HttpOptions(
+        timeout=12000, retry_options=types.HttpRetryOptions(attempts=1),
+    )) as client:
+        response = client.models.generate_content(
+            model=model, contents=json.dumps({'public_query_terms': vocabulary, 'tools_and_views': allowed}),
+            config=types.GenerateContentConfig(
+                system_instruction=('Choose only relevant read-only pharmacy tools and their listed views. '
+                                    'An empty calls array means there is no clear supported operation. '
+                                    'Respect explicit dates and do not return a different reporting period. '
+                                    'The term finished or low can refer to lowest sellable inventory.'),
+                response_mime_type='application/json', response_json_schema=schema,
+                temperature=0, max_output_tokens=300,
+                thinking_config=(types.ThinkingConfig(thinking_level='minimal') if model.startswith('gemini-3')
+                                 else types.ThinkingConfig(thinking_budget=0)),
+            ),
+        )
+    return response.text or ''
 
 
 def presentation(signals, evidence):
@@ -47,6 +143,7 @@ def request_plan(key, model, signals, evidence):
                 system_instruction=(
                     'Select a response plan for a pharmacist catalog assistant. '
                     'For pharmacy operations, use the public query terms to choose the primary read-only tool. '
+                    'When abstain is allowed, use it if no supported tool answers the request. '
                     'Prefer the first allowed intent unless the evidence favors another provided intent. '
                     'Use context style when the answer needs framing around a catalog source. '
                     'Return only the JSON response plan. Never create medical facts or citations.'
