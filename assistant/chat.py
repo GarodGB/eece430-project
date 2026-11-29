@@ -1,6 +1,7 @@
 import re
 from decimal import Decimal
 
+from django.core import signing
 from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -10,6 +11,7 @@ from accounts.permissions import IsPharmacyStaff
 
 from .gemini import presentation
 from .models import CatalogProduct
+from .operations import OWNER_TOOLS, operation_request, retrieve_operation
 from .views import catalog_data, catalog_overview
 
 
@@ -20,7 +22,8 @@ PATTERNS = (
     ('alternatives', r'\b(?:a|any|which|what)\s+(?:substitutes?|alternatives?)\s+(?:for|to)\b|'
                      r'^\s*(?:substitutes?|alternatives?)\s+(?:for|to)\b|'
                      r'\b(?:show|find|list)\b.*\b(?:substitutes?|alternatives?|comparable products)\b|'
-                     r'\b(?:alternatives?|substitutes?)\s+exist\s+for\b'),
+                     r'\b(?:alternatives?|substitutes?)\s+exist\s+for\b|'
+                     r'\b(?:its|their|this medicine.s|that medicine.s)\s+(?:alternatives?|substitutes?)\b'),
     ('substitution', r'\b(substitut\w*|(?:safely\s+)?replace|therapeutic equivalence|what evidence is missing)\b'),
     ('available', r'\b(available|availability|stock(?:ed)?|in my pharmacy|sellable)\b'),
     ('cheaper', r'\b(cheaper|alternatives?|comparables?|lower[- ](?:cost|priced?))\b'),
@@ -47,11 +50,83 @@ class ChatInput(serializers.Serializer):
     alternative_key = serializers.SlugField(max_length=100, required=False, allow_blank=True)
     focused_key = serializers.SlugField(max_length=100, required=False, allow_blank=True)
     page = serializers.IntegerField(min_value=1, max_value=1000, default=1)
+    conversation = serializers.CharField(max_length=3000, required=False)
 
 
 class ChatThrottle(UserRateThrottle):
     scope = 'gemini_assistant'
     rate = '24/min'
+
+
+def seal(request, kind, **state):
+    return signing.dumps({'user': request.user.pk, 'pharmacy': request.user.pharmacy_id, 'kind': kind, **state},
+                         salt='assistant.conversation', compress=True)
+
+
+def unseal(request, data):
+    try:
+        state = signing.loads(data.get('conversation', ''), salt='assistant.conversation', max_age=1800)
+    except signing.BadSignature:
+        return {}
+    if (state['user'], state['pharmacy'], state['kind']) != (request.user.pk, request.user.pharmacy_id, data['kind']):
+        return {}
+    return state
+
+
+STRENGTH = r'\d+(?:\.\d+)?\s*(?:mcg|mg|g|iu|ml|%)'
+ORDINALS = {'first': 0, 'second': 1, 'third': 2, 'fourth': 3, 'fifth': 4}
+
+
+def resume_message(message, state, data, queryset):
+    pending = state.get('pending')
+    if pending and re.fullmatch(STRENGTH, message.rstrip('.?!')):
+        requested = re.sub(r'\s+', '', message.rstrip('.?!'))
+        matches = [product for product in queryset.filter(key__in=state['choices'])
+                   if re.sub(r'\s+', '', product.strength.casefold()) == requested]
+        if len(matches) == 1:
+            data['selected_key'] = matches[0].key
+        return f"{pending.rstrip('.?! ')} {message}"
+    if state.get('selected') and not data.get('selected_key'):
+        data.update(selected_key=state['selected'], alternative_key=state.get('alternative', ''),
+                    focused_key=state.get('focused', ''))
+    if not state.get('selected') or data.get('selected_key') != state['selected']:
+        return message
+    reference = re.search(r'\b(?:the )?(first|second|third|fourth|fifth) (?:one|option|candidate|alternative)\b', message)
+    options = state.get('options', [])
+    target = state.get('cheaper') if re.search(r'\bthe (?:cheapest|cheaper) one\b', message) else None
+    if reference:
+        index = ORDINALS[reference[1]]
+        if index < len(options):
+            target = options[index]
+    if target:
+        data.update(alternative_key=target, focused_key=target)
+    return message
+
+
+def operation_response(request, data, message, state):
+    tools, vocabulary = operation_request(message)
+    if not tools and re.fullmatch(r'(?:and |what about )?(?:today|(?:this|last|previous) (?:week|month)|pending|sent|received)[?.!]?', message):
+        tools = state.get('operations', [])
+    if tools == ['inventory'] and not re.search(
+        r'\b(?:inventory|units?|batches|reserv\w*|holds?|on hand|left|lowest|least|low stock|stock levels?)\b', message
+    ):
+        return None  # Product availability stays on the exact-catalog route.
+    if not tools:
+        return None
+    if request.user.role != 'owner':
+        tools = [tool for tool in tools if tool not in OWNER_TOOLS]
+        if not tools:
+            return Response({'engine': 'catalog', 'answer': 'This lookup requires the pharmacy owner role.'})
+    plan = {'intent': tools[0], 'engine': 'catalog'}
+    if ChatThrottle().allow_request(request, assistant_chat):
+        plan = presentation(tools, {'scope': 'authorized pharmacy operations', 'public_query_terms': vocabulary})
+    ordered = [plan['intent'], *(tool for tool in tools if tool != plan['intent'])]
+    return Response({'engine': plan['engine'], 'model': plan.get('model'), 'tools': ordered,
+                     'answer': '\n\n'.join(retrieve_operation(tool, request, message) for tool in ordered),
+                     'conversation': seal(request, data['kind'], operations=ordered, **{
+                         key: state[key] for key in ('selected', 'alternative', 'focused', 'options', 'cheaper')
+                         if key in state
+                     })})
 
 
 OVERVIEW_LABELS = {
@@ -69,6 +144,8 @@ def overview_request(message, selected):
     clean = message.rstrip('?.! ')
     if not re.match(r'^(?:what|which|show|list|find|search)\b', clean):
         return [], {}
+    if re.fullmatch(r'(?:list|show(?: me)?|find) (?:all )?(?:catalog )?(?:medicines|products|packages)', clean):
+        return ['product_search'], {}
     ingredient = re.fullmatch(r'(?:what|which|list|find|show(?: me)?) (?:all )?(?:medicines|products|drugs|packages) '
                               r'(?:containing|contain|with (?:the )?active ingredient) ([\w .%-]+)', clean)
     if ingredient:
@@ -118,11 +195,21 @@ def overview_response(data, intents, filters, request):
     return Response({'answer': answer, 'engine': plan['engine'], 'model': plan.get('model'), 'overview': overview})
 
 
+def catalog_brand(product):
+    name = product.name.casefold()
+    listed = re.fullmatch(r'(\d+(?:\.\d+)?)\s*(mcg|mg|g|iu|ml)', product.strength.casefold())
+    suffix = re.fullmatch(r'(.+?)\s+(\d+(?:\.\d+)?)\s*(mcg|mg|g|iu|ml)?', name)
+    if listed and suffix and Decimal(listed[1]) == Decimal(suffix[2]) and suffix[3] in (None, listed[2]):
+        return suffix[1]
+    return name
+
+
 def named_products(queryset, message):
-    # Only exact catalog names are resolved here. The picker handles incomplete names and packages.
+    # Numeric brand suffixes are resolved only when the stored strength confirms their meaning.
     name_groups = {}
     for product in queryset.only('name', 'strength', 'pack_quantity', 'pack_unit', 'form', 'key'):
-        name_groups.setdefault(product.name.casefold(), []).append(product)
+        for name in {product.name.casefold(), catalog_brand(product)}:
+            name_groups.setdefault(name, []).append(product)
     matches = []
     for name, group in name_groups.items():
         match = re.search(r'(?<!\w)' + re.escape(name) + r'(?!\w)', message)
@@ -139,10 +226,13 @@ def resolve_products(queryset, message, selected, alternative, focus, comparativ
     groups = named_products(queryset, message)
     resolved = []
     for group in groups:
-        strengths = set(re.findall(r'\b\d+(?:\.\d+)?\s*mg\b', message))
+        strengths = set(re.findall(r'\b' + STRENGTH + r'(?!\w)', message))
         if len(group) > 1 and len(strengths) == 1:
-            strength = next(iter(strengths)).replace(' ', '')
-            group = [row for row in group if row.strength.casefold().replace(' ', '') == strength] or group
+            strength = re.sub(r'\s+', '', next(iter(strengths)))
+            narrowed = [row for row in group if re.sub(r'\s+', '', row.strength.casefold()) == strength]
+            if not narrowed:
+                return None, None, group[:12]
+            group = narrowed
         known = [row for row in group if row in (selected, alternative)]
         if len(group) > 1 and len(known) != 1:
             return None, None, group[:12]
@@ -346,16 +436,29 @@ def assistant_chat(request):
     payload.is_valid(raise_exception=True)
     data = payload.validated_data
     message = ' '.join(data['message'].casefold().split())
+    queryset = CatalogProduct.objects.filter(kind=data['kind'])
+    conversation = unseal(request, data)
+    message = resume_message(message, conversation, data, queryset)
     if ADVICE.search(message):
         return Response({'engine': 'catalog', 'answer': UNSUPPORTED})
+    if re.search(r'\b(?:another|other|all|every|different) pharmac(?:y|ies)\b|\bpharmacy\s+(?:id\s*)?#?\d+\b', message):
+        return Response({'engine': 'catalog', 'answer': 'I can only retrieve records for your signed-in pharmacy.'})
     overview, filters = overview_request(message, data.get('selected_key'))
     if overview:
         return overview_response(data, overview, filters, request)
+    operational = operation_response(request, data, message, conversation)
+    if operational is not None:
+        return operational
     signals = [intent for intent, pattern in PATTERNS if re.search(pattern, message)]
     if 'alternatives' in signals and re.search(r'\b(?:cheaper|lower[- ](?:cost|price))\b', message):
         signals.remove('alternatives')
     if not signals:
-        return Response({'engine': 'catalog', 'answer': UNSUPPORTED})
+        if named_products(queryset, message) or (
+            data.get('focused_key') and re.search(r'\b(?:one|option|candidate|alternative)\b', message)
+        ):
+            signals = ['details']
+        else:
+            return Response({'engine': 'catalog', 'answer': UNSUPPORTED})
     # Price and availability requests have fixed priority over overlapping generic phrases.
     if signals[0] in COMPARATIVE:
         signals = signals[:1] + (['available'] if 'available' in signals else [])
@@ -363,7 +466,6 @@ def assistant_chat(request):
         signals = signals[:1]
     if len(signals) > 1 and signals[-1] == 'details':
         signals.pop()
-    queryset = CatalogProduct.objects.filter(kind=data['kind'])
     context = {row.key: row for row in queryset.filter(key__in=[
         data.get('selected_key', ''), data.get('alternative_key', ''), data.get('focused_key', ''),
     ])}
@@ -377,8 +479,14 @@ def assistant_chat(request):
     )
     product, candidate, choices = resolve_products(queryset, message, selected, alternative, focus, comparative)
     if product is None:
+        brands = {catalog_brand(row) for row in choices}
+        different_strengths = len({row.strength for row in choices}) > 1 and len(brands) == 1
         return Response({
-            'engine': 'catalog', 'answer': 'Choose the exact medicine package to continue.',
+            'engine': 'catalog',
+            'answer': (f"Which strength of {next(iter(brands)).upper()}?" if different_strengths else
+                       'Choose the exact medicine package to continue.' if choices else
+                       'Tell me the medicine name or select its exact package from the catalog.'),
+            'conversation': seal(request, data['kind'], pending=message, choices=[row.key for row in choices]),
             'choices': [{'key': row.key, 'name': row.name, 'strength': row.strength, 'form': row.form,
                          'pack_quantity': row.pack_quantity, 'pack_unit': row.pack_unit} for row in choices],
         })
@@ -419,9 +527,15 @@ def assistant_chat(request):
     intent = plan['intent']
     ordered = [intent, *(item for item in signals if item != intent)]
     focus = intent if len(ordered) == 1 and intent in ('ingredients', 'warnings') else action
+    options = [row for row in retrieved.get('results', []) if row['verification'] != 'rejected']
+    lower = [row for row in options if row['comparison'] and
+             row['comparison'].get('lower_price', Decimal(row['comparison']['difference']) > 0)]
     return Response({
         'answer': '\n\n'.join(answer_text(item, retrieved, plan['style'] if index == 0 else 'direct')
                            for index, item in enumerate(ordered)),
         'engine': plan['engine'], 'model': plan.get('model'), 'action': focus,
         'selected_key': anchor, 'context': next_context, 'result': retrieved,
+        'conversation': seal(request, data['kind'], selected=anchor, alternative=counterpart,
+                             focused=next_context['focused_key'], options=[row['product']['key'] for row in options[:10]],
+                             cheaper=lower[0]['product']['key'] if lower else None),
     })

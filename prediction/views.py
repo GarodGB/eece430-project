@@ -23,9 +23,11 @@ FORECAST_LOOKBACK_DAYS = 30
 @api_view(['GET'])
 @permission_classes([IsPharmacyStaff])
 def stock_forecasts(request):
-    today = timezone.localdate()
+    return Response(forecast_data(request.user.pharmacy_id, timezone.localdate()))
+
+
+def forecast_data(pharmacy_id, today):
     start = today - timedelta(days=FORECAST_LOOKBACK_DAYS)
-    pharmacy_id = request.user.pharmacy_id
 
     inventory = (
         Stock.objects.filter(pharmacy_id=pharmacy_id)
@@ -79,11 +81,11 @@ def stock_forecasts(request):
             'status': forecast_status,
         })
 
-    return Response({
+    return {
         'as_of_date': today.isoformat(),
         'lookback_days': FORECAST_LOOKBACK_DAYS,
         'forecasts': forecasts,
-    })
+    }
 
 
 @api_view(['GET'])

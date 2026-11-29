@@ -287,7 +287,9 @@ export default function AIAssistant({ api }) {
     try {
       const reply = await api.assistantChat(text, kind, context, controller.signal)
       if (controller.signal.aborted) return
-      if (reply.context) setChatContext(reply.context)
+      if (reply.context || reply.conversation) {
+        setChatContext(previous => ({ ...(reply.context || previous), conversation: reply.conversation }))
+      }
       if (reply.result?.product && reply.result.product.key === reply.selected_key) setSelected(reply.result.product)
       setPicking(Boolean(reply.pick_comparison))
       if (reply.choices) setPendingQuestion(text)

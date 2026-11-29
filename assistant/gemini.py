@@ -46,6 +46,7 @@ def request_plan(key, model, signals, evidence):
             config=types.GenerateContentConfig(
                 system_instruction=(
                     'Select a response plan for a pharmacist catalog assistant. '
+                    'For pharmacy operations, use the public query terms to choose the primary read-only tool. '
                     'Prefer the first allowed intent unless the evidence favors another provided intent. '
                     'Use context style when the answer needs framing around a catalog source. '
                     'Return only the JSON response plan. Never create medical facts or citations.'

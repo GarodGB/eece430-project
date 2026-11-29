@@ -1,5 +1,6 @@
 from decimal import Decimal
 from datetime import date
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -7,7 +8,7 @@ from django.core.cache import cache
 from rest_framework.test import APITestCase
 
 from accounts.models import Pharmacy
-from inventory.models import Medicine, Stock
+from inventory.models import Medicine, MedicineReservation, Stock
 
 from .alternatives import build_alternatives
 from .catalog_import import plan_import, prepare
@@ -37,6 +38,51 @@ class GeminiChatTests(APITestCase):
         return self.client.post('/api/assistant/chat/', {
             'message': message, **response.data['context'],
         }, format='json')
+
+    @patch('assistant.gemini.request_plan', return_value='{"intent":"inventory","style":"direct"}')
+    def test_inventory_counts_batches_expiry_holds_and_other_pharmacy(self, provider):
+        medicine = Medicine.objects.create(name='Local medicine', barcode='111', price='2', cost='1')
+        other_pharmacy = Pharmacy.objects.create(name='Other', phone='999')
+        for pharmacy, quantity, offset in ((self.staff.pharmacy, 20, 1), (self.staff.pharmacy, 5, -1),
+                                           (other_pharmacy, 200, 1)):
+            Stock.objects.create(pharmacy=pharmacy, medicine=medicine, quantity=quantity,
+                                 expiry_date=date.today() + timedelta(days=offset))
+        MedicineReservation.objects.create(pharmacy=self.staff.pharmacy, medicine=medicine,
+                                           quantity=4, customer_name='Private reservation')
+        response = self.send('How many medicines do I have in inventory?')
+        self.assertEqual(response.data['tools'], ['inventory'])
+        self.assertIn('1 distinct medicine', response.data['answer'])
+        self.assertIn('2 batches and 25 physical units', response.data['answer'])
+        self.assertIn('4 active reserved units', response.data['answer'])
+        self.assertIn('16 units available', response.data['answer'])
+        self.assertNotIn('Private reservation', str(provider.call_args))
+        self.assertNotIn('200', response.data['answer'])
+
+    @patch('assistant.gemini.request_plan', side_effect=TimeoutError)
+    def test_strength_only_clarification_and_cross_user_token(self, provider):
+        records = [row('bisocor-5', name='BISOCOR 5', strength='5 mg', release=''),
+                   row('bisocor-10', name='BISOCOR 10', strength='10 mg', release='',
+                       ingredients=[{'name': 'Example ingredient', 'amount': '10', 'unit': 'mg'}])]
+        plan_import(prepare(records), apply=True)
+        first = self.send('Substitute for Bisocor').data
+        self.assertIn('Which strength', first['answer'])
+        self.assertEqual({row['key'] for row in first['choices']}, {'bisocor-5', 'bisocor-10'})
+        second = self.send('5mg', conversation=first['conversation']).data
+        self.assertEqual(second['selected_key'], 'bisocor-5')
+        self.assertIn('release', second['answer'])
+        follow = self.send('What are its alternatives?', conversation=second['conversation']).data
+        self.assertEqual(follow['selected_key'], 'bisocor-5')
+        self.assertEqual(follow['action'], 'alternatives')
+        other = get_user_model().objects.create_user(username='other', pharmacy=self.staff.pharmacy)
+        self.client.force_authenticate(other)
+        self.assertNotIn('result', self.send('5mg', conversation=first['conversation']).data)
+
+    @patch('assistant.gemini.request_plan')
+    def test_owner_tool_cannot_be_requested_by_pharmacist(self, provider):
+        self.staff.role = 'pharmacist'
+        response = self.send('How many purchase orders are pending?')
+        self.assertIn('owner role', response.data['answer'])
+        provider.assert_not_called()
 
     @patch('assistant.gemini.request_plan', return_value='{"intent":"with_comparisons","style":"direct"}')
     def test_general_substitute_catalog_and_cheaper_pairs(self, provider):
