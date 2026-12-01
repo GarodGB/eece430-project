@@ -33,3 +33,21 @@ export function resultMessage(action, result) {
     : 'No matching product has sellable stock linked in your pharmacy.'
   return 'No lower-priced match was found in the same pricing snapshot and currency.'
 }
+
+const LOCAL_REASONS = {
+  missing_key: 'Gemini is off (no API key)',
+  provider_rate_limit: 'Gemini is busy',
+  application_rate_limit: 'Gemini limit reached for now',
+  provider_timeout: 'Gemini took too long',
+  provider_error: 'Gemini is unavailable',
+  tool_plan_invalid: "Gemini's plan was rejected",
+  tool_budget_exhausted: 'Gemini ran out of steps',
+  privacy_guard: 'kept private, not sent to Gemini',
+}
+
+// Plain words for who answered a chat turn, so a pharmacist never sees internal codes.
+export function engineLabel(engine, reason) {
+  if (engine === 'gemini') return 'Answered with Gemini · facts checked by PharmaLink'
+  const why = LOCAL_REASONS[reason]
+  return why ? `Answered by PharmaLink · ${why}` : 'Answered by PharmaLink'
+}

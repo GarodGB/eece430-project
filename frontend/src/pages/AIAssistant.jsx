@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { assistantIntent, prompts, resultMessage } from '../api/assistant'
+import { assistantIntent, engineLabel, prompts, resultMessage } from '../api/assistant'
 
 const actionStyle = 'rounded-lg border border-teal-600 px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50 disabled:opacity-50'
 const unknown = 'Unknown'
@@ -489,11 +489,16 @@ export default function AIAssistant({ api }) {
           placeholder="Product, ingredient, or strength" className="w-full rounded-lg border border-slate-300 p-2 text-sm" />
         {searchError ? <p role="alert" className="text-sm text-rose-700">{searchError}</p> :
           !search ? <p role="status" className="text-sm text-slate-600">Searching…</p> :
-          search.results.length === 0 ? <p className="text-sm text-slate-600">{
+          search.results.length === 0 ? <div className="space-y-2 text-sm text-slate-600"><p>{
             catalogMode === 'stocked' && !query
-              ? 'No medicines have confirmed stocked alternatives. Search for a requested medicine or browse documented alternatives.'
+              ? 'No medicines in this catalog have alternatives in stock yet. Search for a requested medicine or browse documented alternatives.'
               : 'No matching products.'
-          }</p> :
+          }</p>
+            {kind === 'sourced' && catalogMode === 'stocked' && !query &&
+              <button type="button" className={actionStyle} disabled={busy || !ready || restoring} onClick={() => reset('demo')}>
+                Switch to the Synthetic demonstration
+              </button>}
+          </div> :
           <ul className="max-h-[400px] divide-y divide-slate-100 overflow-y-auto">
             {search.results.map(product => <li key={product.key}>
               <button type="button" disabled={busy || (picking && selected?.key === product.key)}
@@ -527,8 +532,7 @@ export default function AIAssistant({ api }) {
           {messages.map((message, index) => <div key={index} className="space-y-2">
             {message.text && <p className={`max-w-fit whitespace-pre-line rounded-xl px-3 py-2 text-sm ${message.user ? 'ml-auto bg-teal-800 text-white' : 'bg-white'}`}>{message.text}</p>}
             {message.engine && <p className="px-2 text-xs text-slate-600">
-              {message.engine === 'gemini' ? 'Gemini-assisted · PharmaLink' : 'PharmaLink · Gemini not used'}
-              {message.engine !== 'gemini' && message.providerReason && <span> · {message.providerReason.replaceAll('_', ' ')}</span>}
+              {engineLabel(message.engine, message.providerReason)}
             </p>}
             {message.tools?.length > 0 && <p className="px-2 text-xs text-slate-600">
               Data queried · {message.tools.map(tool => toolLabels[tool] || tool).join(', ')}
