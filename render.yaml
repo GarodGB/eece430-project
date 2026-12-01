@@ -1,7 +1,7 @@
 services:
   - type: web
     name: pharmalink-demo
-    branch: codex/free-demo-deployment
+    branch: demo-deployment
     region: frankfurt
     runtime: docker
     plan: free

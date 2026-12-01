@@ -5,7 +5,7 @@ The React build and Django API/admin run together on one Render Free Docker web 
 ## Render configuration
 
 - Repository: `https://github.com/GarodGB/eece430-project`
-- Deployment branch: `codex/free-demo-deployment`
+- Deployment branch: `demo-deployment`
 - Runtime: Docker; Dockerfile: `Dockerfile.render`; context: repository root
 - Plan: Free; region: Frankfurt
 - Health check: `/healthz/`
