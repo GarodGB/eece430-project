@@ -16,6 +16,14 @@ if os.environ.get('SEED_DEMO_DATA', 'false').lower() == 'true' and not Pharmacy.
         raise RuntimeError('DEMO_USER_PASSWORD must be set before seeding demo accounts.')
     call_command('seed_data')
 
+if os.environ.get('SEED_DEMO_DATA', 'false').lower() == 'true':
+    # Catalog, comparisons and fictional demo stock for the Pharmacist Assistant.
+    # Safe on every start: existing records are kept and nothing is duplicated.
+    try:
+        call_command('setup_assistant_demo')
+    except Exception as exc:  # The site must still start if this optional step fails.
+        print(f'Assistant demo setup skipped: {exc}')
+
 username = os.environ.get('DJANGO_SUPERUSER_USERNAME')
 password = os.environ.get('DJANGO_SUPERUSER_PASSWORD')
 User = get_user_model()
