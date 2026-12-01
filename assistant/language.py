@@ -37,5 +37,6 @@ def brand_suggestions(message, names):
         if word not in WORDS and word not in names and word not in {
             'substitute', 'alternative', 'medicine', 'medicines', 'details', 'ingredients', 'available',
         }:
-            choices.update(get_close_matches(word, names, n=3, cutoff=.84))
+            collapsed = re.sub(r'(.)\1{2,}', r'\1', word)
+            choices.update(get_close_matches(collapsed, names, n=3, cutoff=.84))
     return sorted(choices)[:4]

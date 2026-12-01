@@ -1,0 +1,53 @@
+[
+  {
+    "key": "lb-moph-5181",
+    "expected": {"name": "BISOCOR 10", "strength": "10mg", "pack_quantity": 30, "manufacturer": "Benta SAL"},
+    "fields": {
+      "label_url": "https://bpi.com.lb/bpi/wp-content/uploads/2020/05/Bisocor.pdf#page=1",
+      "label_verified_on": "2026-12-01",
+      "label_jurisdiction": "Lebanon",
+      "description": "Benta's leaflet lists 10 mg bisoprolol fumarate per film-coated tablet and a 30-tablet package."
+    }
+  },
+  {
+    "key": "lb-moph-5192",
+    "expected": {"name": "BISOCOR 5", "strength": "5mg", "pack_quantity": 30, "manufacturer": "Benta SAL"},
+    "fields": {
+      "label_url": "https://bpi.com.lb/bpi/wp-content/uploads/2020/05/Bisocor.pdf#page=1",
+      "label_verified_on": "2026-12-01",
+      "label_jurisdiction": "Lebanon",
+      "description": "Benta's leaflet lists 5 mg bisoprolol fumarate per film-coated tablet and a 30-tablet package."
+    }
+  },
+  {
+    "key": "lb-moph-5302",
+    "expected": {"name": "PIODIAB 15", "strength": "15mg", "pack_quantity": 30, "manufacturer": "Benta SAL"},
+    "fields": {
+      "label_url": "https://bpi.com.lb/wp-content/uploads/Piodiab-Insert-1.pdf",
+      "label_verified_on": "2026-12-01",
+      "label_jurisdiction": "Lebanon",
+      "description": "The manufacturer's leaflet lists pioglitazone hydrochloride equivalent to 15 mg of pioglitazone per tablet, in a box of 30."
+    }
+  },
+  {
+    "key": "lb-moph-5345",
+    "expected": {"name": "PIODIAB 30", "strength": "30mg", "pack_quantity": 30, "manufacturer": "Benta SAL"},
+    "fields": {
+      "label_url": "https://bpi.com.lb/wp-content/uploads/Piodiab-Insert-1.pdf",
+      "label_verified_on": "2026-12-01",
+      "label_jurisdiction": "Lebanon",
+      "description": "The manufacturer's leaflet lists pioglitazone hydrochloride equivalent to 30 mg of pioglitazone per tablet, in a box of 30."
+    }
+  },
+  {
+    "key": "lb-moph-7316",
+    "expected": {"name": "APO-TAMSULOSIN CR", "strength": "0.4mg", "pack_quantity": 30, "manufacturer": "Apotex Inc"},
+    "fields": {
+      "release": "controlled release",
+      "label_url": "https://www.promopharm-lb.com/pdf/Tamsulosin.pdf#page=1",
+      "label_verified_on": "2026-12-01",
+      "label_jurisdiction": "Canada",
+      "description": "Apotex's product monograph identifies APO-TAMSULOSIN CR as a 0.4 mg tamsulosin hydrochloride controlled-release tablet."
+    }
+  }
+]

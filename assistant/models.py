@@ -92,6 +92,21 @@ class CatalogProduct(models.Model):
         return self.name
 
 
+class CatalogNonCarriage(models.Model):
+    """An explicit pharmacy-specific determination that a package is not carried."""
+
+    pharmacy = models.ForeignKey(Pharmacy, on_delete=models.CASCADE)
+    product = models.ForeignKey(CatalogProduct, on_delete=models.CASCADE)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, editable=False)
+    evidence = models.CharField(max_length=350)
+    reviewed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['pharmacy', 'product'], name='unique_catalog_non_carriage'),
+        ]
+
+
 class CatalogAlternative(models.Model):
     """Directional package comparison with provenance and a specification snapshot."""
 
@@ -111,6 +126,7 @@ class CatalogAlternative(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        verbose_name_plural = 'Catalog comparison research'
         constraints = [
             models.UniqueConstraint(fields=['product', 'candidate'], name='unique_catalog_alternative'),
             models.CheckConstraint(condition=~Q(product=F('candidate')), name='catalog_alternative_distinct'),
@@ -118,6 +134,25 @@ class CatalogAlternative(models.Model):
 
     def __str__(self):
         return f'{self.product} → {self.candidate}'
+
+
+class InventoryAlternativeCandidate(models.Model):
+    """An exact evidence-backed candidate SKU selected for a single pharmacy."""
+
+    pharmacy = models.ForeignKey(Pharmacy, on_delete=models.PROTECT)
+    requested_product = models.ForeignKey(CatalogProduct, on_delete=models.PROTECT)
+    candidate = models.ForeignKey(Medicine, on_delete=models.PROTECT)
+    comparison = models.ForeignKey(CatalogAlternative, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['pharmacy', 'requested_product', 'candidate'],
+                                    name='unique_pharmacy_inventory_candidate'),
+        ]
+
+    def __str__(self):
+        return f'{self.requested_product} / {self.candidate} @ {self.pharmacy}'
 
 
 class SubstitutionReview(models.Model):

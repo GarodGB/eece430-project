@@ -165,14 +165,18 @@ def lock_catalog():
             cursor.execute('LOCK TABLE assistant_catalogalternative IN SHARE ROW EXCLUSIVE MODE')
 
 
-def synchronize(products, *, apply=False, references=()):
+def synchronize(products, *, apply=False, references=(), sourced_only=False):
     """Compute the desired graph once per maintenance run; requests read stored edges."""
     table_exists = CatalogAlternative._meta.db_table in connection.introspection.table_names()
     if apply and not table_exists:
         raise ValidationError('Migrate assistant before applying comparisons.')
+    queryset = CatalogAlternative.objects.select_related('product', 'candidate')
+    if sourced_only:
+        queryset = queryset.filter(product__kind=CatalogProduct.Kind.SOURCED,
+                                   candidate__kind=CatalogProduct.Kind.SOURCED)
     existing = {
         (item.product.key, item.candidate.key): item
-        for item in CatalogAlternative.objects.select_related('product', 'candidate')
+        for item in queryset
     } if table_exists else {}
     reviews = latest_reviews()
     groups = defaultdict(list)
@@ -277,7 +281,7 @@ def review_is_current(review, product, candidate):
 
 
 @transaction.atomic
-def build_alternatives(*, apply=False, prepared=(), references=(), provenance_only=False):
+def build_alternatives(*, apply=False, prepared=(), references=(), provenance_only=False, sourced_only=False):
     from .catalog_import import plan_import
 
     if apply and CatalogAlternative._meta.db_table in connection.introspection.table_names():
@@ -306,7 +310,9 @@ def build_alternatives(*, apply=False, prepared=(), references=(), provenance_on
             product.pk = prior.pk if prior else None
             product.medicine_id = prior.medicine_id if prior else None
             products[product.key] = product
-    summary = synchronize(products.values(), apply=apply, references=references)
+    scope = [product for product in products.values()
+             if not sourced_only or product.kind == CatalogProduct.Kind.SOURCED]
+    summary = synchronize(scope, apply=apply, references=references, sourced_only=sourced_only)
     if refresh is not None:
         summary['catalog_refresh'] = refresh
     if provenance_only:

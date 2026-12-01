@@ -1,37 +1,73 @@
+from datetime import date
 from decimal import Decimal
 
-from django.db.models import Q
+from django.db.models import F, OuterRef, Q, Sum
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from accounts.permissions import IsPharmacyStaff
-from inventory.availability import sellable_quantity, with_availability
+from inventory.availability import sellable_quantity, with_stock_totals
 from inventory.models import Stock
 
 from .alternatives import (
-    current_relationship, exclusion_reasons, latest_reviews, missing_fields, relationship_prices, review_is_current,
+    current_relationship, exclusion_reasons, latest_reviews, missing_fields, product_evidence,
+    relationship_prices, review_is_current, unit_basis,
 )
-from .catalog import compare_prices, review_is_verified
-from .models import CatalogAlternative, CatalogProduct
+from .catalog import compare_prices, normalized, review_is_verified
+from .inventory_candidates import inventory_candidates, valid_inventory_candidate
+from .models import CatalogAlternative, CatalogNonCarriage, CatalogProduct, InventoryAlternativeCandidate
 
 
 def availability(products, pharmacy_id):
     medicine_ids = {product.medicine_id for product in products if product.medicine_id}
+    confirmations = {
+        ('non_carriage', key): reviewed
+        for key, reviewed in CatalogNonCarriage.objects.filter(
+            pharmacy_id=pharmacy_id, product_id__in=[product.pk for product in products],
+        ).values_list('product_id', 'reviewed_at')
+    }
     if not medicine_ids:
-        return {}
-    rows = with_availability(Stock.objects.filter(
-        pharmacy_id=pharmacy_id, medicine_id__in=medicine_ids,
-    )).order_by().values_list('medicine_id', 'total_quantity', 'reserved_quantity').distinct()
-    return {medicine: sellable_quantity(physical, reserved) for medicine, physical, reserved in rows}
+        return confirmations
+    batches = Stock.objects.filter(pharmacy_id=pharmacy_id, medicine_id__in=medicine_ids)
+    totals = {row['medicine_id']: row for row in batches.values('medicine_id').annotate(
+        physical=Sum('quantity'), expired=Sum('quantity', filter=Q(expiry_date__lt=date.today())),
+    )}
+    rows = with_stock_totals(
+        CatalogProduct.objects.filter(medicine_id__in=medicine_ids), pharmacy_id, OuterRef('medicine_id'),
+    ).values_list('medicine_id', 'total_quantity', 'reserved_quantity', 'medicine__price')
+    quantities = {
+        medicine: {
+            'pharmacy_id': pharmacy_id, 'sku_id': medicine, 'verified_link': True,
+            'physical_quantity': totals.get(medicine, {}).get('physical', 0),
+            'expired_quantity': totals.get(medicine, {}).get('expired') or 0,
+            'reserved_quantity': reserved, 'sellable_quantity': sellable_quantity(unexpired, reserved),
+            'status': 'in_stock' if unexpired > reserved else 'out_of_stock',
+            'has_local_batches': medicine in totals,
+            'pos_price': str(price) if medicine in totals else None,
+            'pos_currency': 'USD' if medicine in totals else None,
+            'last_updated': None,
+        }
+        for medicine, unexpired, reserved, price in rows
+    }
+    return confirmations | quantities
 
 
-def product_data(product, stock):
+def product_data(product, stock, pharmacy_id=None):
     demo = product.kind == CatalogProduct.Kind.DEMO
-    stocked = product.medicine_id in stock
+    inventory = stock.get(product.medicine_id) or {
+        'pharmacy_id': pharmacy_id, 'sku_id': None, 'verified_link': False,
+        'physical_quantity': None, 'expired_quantity': None, 'reserved_quantity': None,
+        'sellable_quantity': None, 'status': 'unknown', 'has_local_batches': False,
+        'pos_price': None, 'pos_currency': None, 'last_updated': None,
+    }
+    non_carriage = stock.get(('non_carriage', product.pk))
+    if non_carriage and not inventory['physical_quantity'] and not inventory['reserved_quantity']:
+        inventory = {**inventory, 'status': 'not_carried', 'carriage_reviewed_at': non_carriage}
     return {
         'key': product.key,
+        'id': product.pk,
         'kind': product.kind,
         'name': product.name,
         'generic_name': product.generic_name,
@@ -60,8 +96,9 @@ def product_data(product, stock):
         'price_source': product.price_source,
         'price_date': product.price_date,
         'inventory_linked': bool(product.medicine_id),
-        'stocked': stocked,
-        'available_to_sell': stock.get(product.medicine_id, 0) if product.medicine_id else None,
+        'stocked': inventory['has_local_batches'],
+        'available_to_sell': inventory['sellable_quantity'],
+        'inventory': inventory,
         'simulated_available': product.demo_quantity if demo else None,
     }
 
@@ -115,8 +152,11 @@ def catalog_overview(kind, mode, pharmacy_id, page, ingredient='', strength=None
         edges = list(CatalogAlternative.objects.filter(active=True, product__kind=kind, candidate__kind=kind)
                      .select_related('product', 'candidate').order_by('candidate__name', 'candidate__key'))
         reviews = latest_reviews({edge.product_id for edge in edges})
-        stock = (availability([edge.candidate for edge in edges], pharmacy_id)
-                 if mode == 'pharmacy_comparables' else {})
+        stock = {}
+        if mode == 'pharmacy_comparables':
+            stock = availability([edge.candidate for edge in edges], pharmacy_id)
+        elif mode == 'stocked_comparisons':
+            stock = availability([edge.product for edge in edges], pharmacy_id)
         for edge in edges:
             product, candidate = edge.product, edge.candidate
             comparison = comparison_data(product, candidate, edge, reviews.get((product.pk, candidate.pk)))
@@ -128,18 +168,21 @@ def catalog_overview(kind, mode, pharmacy_id, page, ingredient='', strength=None
             ):
                 continue
             if mode == 'pharmacy_comparables' and not (
-                stock.get(candidate.medicine_id, 0) if kind == 'sourced' else candidate.demo_quantity
+                stock.get(candidate.medicine_id, {}).get('sellable_quantity')
             ):
+                continue
+            if mode == 'stocked_comparisons' and not stock.get(product.medicine_id, {}).get('sellable_quantity'):
                 continue
             references.setdefault(product.pk, []).append((candidate, comparison))
         products = (products.exclude(pk__in=references) if mode == 'without_comparisons'
                     else products.filter(pk__in=references))
-    def summary(product, candidate=None, comparison=None):
+    def summary(product, candidate, comparison, projection):
         return {
-            'product': product_data(product, {}), 'missing_fields': missing_fields(product),
+            'product': product_data(product, projection, pharmacy_id),
+            'missing_fields': missing_fields(product),
             'candidate_count': len(references.get(product.pk, [])) if mode != 'without_comparisons' else 0,
             'approved_count': sum(item['verification'] == 'verified' for _, item in references.get(product.pk, [])),
-            **({'candidate': product_data(candidate, stock), **comparison} if candidate else {}),
+            **({'candidate': product_data(candidate, projection, pharmacy_id), **comparison} if candidate else {}),
         }
 
     if mode in ('cheaper_catalog', 'cheapest_catalog', 'pharmacy_comparables'):
@@ -149,10 +192,14 @@ def catalog_overview(kind, mode, pharmacy_id, page, ingredient='', strength=None
             # Rank only within the exact currency and price publication, then by unit price.
             pairs.sort(key=lambda pair: (pair[1].currency, str(pair[1].price_date), pair[1].price_source,
                                          pair[1].price / pair[1].pack_quantity, pair[0].key, pair[1].key))
-        rows = [summary(*pair) for pair in pairs[start:start + page_size + 1]]
+        visible = pairs[start:start + page_size + 1]
     else:
-        rows = [summary(product) for product in products[start:start + page_size + 1]]
-    return {'mode': mode, 'page': page, 'has_more': len(rows) > page_size, 'entries': rows[:page_size]}
+        visible = [(product, None, None) for product in products[start:start + page_size + 1]]
+    projection = availability(
+        [item for product, candidate, _ in visible[:page_size] for item in (product, candidate) if item], pharmacy_id,
+    )
+    return {'mode': mode, 'page': page, 'has_more': len(visible) > page_size,
+            'entries': [summary(*pair, projection) for pair in visible[:page_size]]}
 
 
 @api_view(['GET'])
@@ -169,21 +216,44 @@ def catalog_search(request):
     except ValueError as exc:
         raise ValidationError('Enter a valid page number.') from exc
     products = CatalogProduct.objects.filter(kind=kind)
+    mode = request.query_params.get('mode', 'all')
+    if mode not in ('all', 'stocked', 'documented', 'inventory'):
+        raise ValidationError('Unknown catalog view.')
+    pharmacy_id = request.user.pharmacy_id
+    if mode == 'inventory':
+        products = products.filter(medicine_id__in=Stock.objects.filter(
+            pharmacy_id=pharmacy_id,
+        ).values('medicine_id'))
+    elif mode in ('stocked', 'documented'):
+        products = products.filter(pk__in=alternative_reference_ids(kind, pharmacy_id, mode == 'stocked'))
+    catalog = products
     for term in query.split():
         products = products.filter(
             Q(name__icontains=term) | Q(generic_name__icontains=term) | Q(strength__icontains=term)
-            | Q(ingredients__icontains=term) | Q(medicine__barcode__iexact=term),
+            | Q(ingredients__icontains=term) | Q(medicine__barcode__iexact=term) | Q(key__iexact=term),
         )
     start = (page - 1) * 25
     rows = list(products.order_by('name', 'key')[start:start + 26])
+    suggestions = []
+    if not rows and query and page == 1:
+        from .language import brand_suggestions
+
+        names = list(catalog.values_list('name', flat=True).distinct())
+        suggestions = brand_suggestions(query.casefold(), (name.casefold() for name in names))
+        if suggestions:
+            rows = list(catalog.filter(name__in=[name for name in names if name.casefold() in suggestions])
+                        .order_by('name', 'key')[:26])
+    stock = availability(rows[:25], request.user.pharmacy_id)
     return Response({
         'results': [
-            {'key': product.key, 'name': product.name, 'strength': product.strength,
+            {'id': product.pk, 'key': product.key, 'name': product.name, 'strength': product.strength,
              'form': product.form, 'pack_quantity': product.pack_quantity, 'pack_unit': product.pack_unit,
-             'inventory_linked': bool(product.medicine_id)}
+             'inventory_linked': bool(product.medicine_id),
+             'inventory': product_data(product, stock, request.user.pharmacy_id)['inventory']}
             for product in rows[:25]
         ],
         'has_more': len(rows) > 25,
+        'suggestions': suggestions,
     })
 
 
@@ -196,7 +266,119 @@ def catalog_product(request, key):
     return Response(catalog_data(product, action, request.user.pharmacy_id, candidate))
 
 
+def discovered_matches(product):
+    if product.kind != CatalogProduct.Kind.SOURCED or missing_fields(product):
+        return []
+    return [
+        (candidate, 'unit_price' if unit_basis(product, candidate) else 'pack')
+        for candidate in CatalogProduct.objects.filter(kind=product.kind, ingredients=product.ingredients)
+        .exclude(pk=product.pk).order_by('name', 'key')
+        if not exclusion_reasons(product, candidate, unit_basis=unit_basis(product, candidate))
+    ]
+
+
+def alternative_reference_ids(kind, pharmacy_id, stocked_only):
+    if stocked_only:
+        rows = inventory_candidates(InventoryAlternativeCandidate.objects.filter(
+            requested_product__kind=kind, comparison__active=True,
+        ), pharmacy_id).filter(total_quantity__gt=F('reserved_quantity'))
+        reviews = latest_reviews({row.requested_product_id for row in rows})
+        return {
+            row.requested_product_id for row in rows
+            if valid_inventory_candidate(row) and comparison_data(
+                row.comparison.product, row.comparison.candidate, row.comparison,
+                reviews.get((row.requested_product_id, row.comparison.candidate_id)),
+            )['verification'] != 'rejected'
+        }
+    packages = CatalogProduct.objects.filter(kind=kind)
+    complete = list(packages.exclude(comparison_key='')) if kind == CatalogProduct.Kind.SOURCED else []
+    possible = {pk for pk in CatalogAlternative.objects.filter(
+        product__kind=kind, candidate__kind=kind, active=True,
+    ).values_list('product_id', flat=True)}
+    if complete:
+        possible.update(p.pk for p in complete)
+    refs = packages.filter(pk__in=possible)
+    return [p.pk for p in refs if any(
+        row['category'] != 'packaging'
+        for row in substitution_data(p, pharmacy_id)['results']
+    )]
+
+
+def substitution_data(product, pharmacy_id):
+    edges = list(product.comparison_candidates.select_related('candidate'))
+    reviews = latest_reviews([product.pk])
+    represented = {edge.candidate_id for edge in edges}
+    candidates = [
+        (edge.candidate, comparison_data(product, edge.candidate, edge, reviews.get((product.pk, edge.candidate_id))))
+        for edge in edges if current_relationship(edge, product, edge.candidate)
+    ]
+    for candidate, basis in discovered_matches(product):
+        if candidate.pk in represented or (product.pk, candidate.pk) in reviews:
+            continue
+        price, reason = relationship_prices(product, candidate, basis)
+        candidates.append((candidate, {
+            'match': {'basis': basis, 'reason': 'Documented ingredient forms and strengths, route, dosage form and release match.',
+                      'origin': 'catalog_discovery', 'sources': [product_evidence(product), product_evidence(candidate)]},
+            'comparison': price, 'comparison_reason': reason, 'verification': 'unverified', 'evidence': None,
+        }))
+    stock = availability([product, *(candidate for candidate, _ in candidates)], pharmacy_id)
+    results = []
+    for candidate, comparison in candidates:
+        if comparison['verification'] == 'rejected':
+            continue
+        packaging = (normalized(product.name) == normalized(candidate.name)
+                     and bool(product.manufacturer) and normalized(product.manufacturer) == normalized(candidate.manufacturer)
+                     and comparison['match']['basis'] == 'unit_price')
+        results.append({
+            'product': product_data(candidate, stock, pharmacy_id), **comparison,
+            'category': 'packaging' if packaging else 'regulator_lead' if comparison['match']['basis'] == 'regulator_listing'
+            else comparison['verification'],
+        })
+    results.sort(key=lambda item: (item['category'] == 'packaging', not item['product']['available_to_sell'],
+                                   item['verification'] != 'verified', item['product']['name'], item['product']['key']))
+    return {'product': product_data(product, stock, pharmacy_id), 'results': results[:25],
+            'candidate_count': len(results), 'missing_fields': missing_fields(product)}
+
+
+def inventory_substitution_data(product, pharmacy_id):
+    rows = [
+        row for row in inventory_candidates(InventoryAlternativeCandidate.objects.filter(
+            requested_product=product, comparison__active=True,
+        ), pharmacy_id) if valid_inventory_candidate(row)
+    ]
+    reviews = latest_reviews([product.pk]) if rows else {}
+    projection = availability([product, *(row.comparison.candidate for row in rows)], pharmacy_id)
+    results = []
+    for row in rows:
+        package = row.comparison.candidate
+        comparison = comparison_data(product, package, row.comparison, reviews.get((product.pk, package.pk)))
+        if comparison['verification'] == 'rejected':
+            continue
+        details = product_data(package, projection, pharmacy_id)
+        quantity = sellable_quantity(row.total_quantity, row.reserved_quantity)
+        details['available_to_sell'] = quantity
+        details['inventory'].update(
+            sellable_quantity=quantity, reserved_quantity=row.reserved_quantity,
+            status='in_stock' if quantity else details['inventory']['status'],
+            pos_price=str(row.candidate.price), pos_currency='USD',
+        )
+        details.update(name=row.candidate.name, catalog_name=package.name)
+        results.append({
+            'product': details, **comparison, 'inventory_candidate_id': row.pk,
+            'category': 'regulator_lead' if comparison['match']['basis'] == 'regulator_listing'
+            else comparison['verification'],
+        })
+    results.sort(key=lambda item: (not item['product']['available_to_sell'], item['verification'] != 'verified',
+                                   item['product']['name'], item['product']['key']))
+    return {'product': product_data(product, projection, pharmacy_id), 'results': results[:25],
+            'candidate_count': len(results), 'missing_fields': missing_fields(product)}
+
+
 def catalog_data(product, action, pharmacy_id, candidate=None):
+    if action == 'inventory_substitutions':
+        return inventory_substitution_data(product, pharmacy_id)
+    if action == 'substitutions':
+        return substitution_data(product, pharmacy_id)
     if action == 'compare':
         if candidate.pk == product.pk:
             raise ValidationError('Choose two different products.')
@@ -204,8 +386,8 @@ def catalog_data(product, action, pharmacy_id, candidate=None):
         relationship = product.comparison_candidates.filter(candidate=candidate, active=True).first()
         review = latest_reviews([product.pk]).get((product.pk, candidate.pk))
         return {
-            'product': product_data(product, stock),
-            'candidate': product_data(candidate, stock),
+            'product': product_data(product, stock, pharmacy_id),
+            'candidate': product_data(candidate, stock, pharmacy_id),
             **comparison_data(product, candidate, relationship, review),
         }
     if action not in ('details', 'cheaper', 'available', 'alternatives'):
@@ -222,10 +404,10 @@ def catalog_data(product, action, pharmacy_id, candidate=None):
         if not current_relationship(edge, product, candidate):
             excluded.append({'name': candidate.name, 'reasons': ['Saved comparison needs a source refresh.']})
             continue
-        details = product_data(candidate, stock)
+        details = product_data(candidate, stock, pharmacy_id)
         comparison = comparison_data(product, candidate, edge, reviews.get((product.pk, candidate.pk)))
         price = comparison['comparison']
-        if action == 'alternatives' and comparison['verification'] == 'rejected':
+        if action in ('alternatives', 'available') and comparison['verification'] == 'rejected':
             excluded.append({'name': candidate.name, 'reasons': ['A pharmacist rejected substitution.']})
             continue
         if action in ('details', 'cheaper') and (
@@ -238,8 +420,11 @@ def catalog_data(product, action, pharmacy_id, candidate=None):
                 ),
             ]})
             continue
-        if action == 'available' and not (details['available_to_sell'] or details['simulated_available']):
-            excluded.append({'name': candidate.name, 'reasons': ['No confirmed sellable quantity.']})
+        if action == 'available' and not details['available_to_sell']:
+            excluded.append({'name': candidate.name, 'strength': candidate.strength,
+                             'pack_quantity': candidate.pack_quantity, 'pack_unit': candidate.pack_unit,
+                             'stock_status': 'unknown' if not candidate.medicine_id else 'no sellable stock',
+                             'verification': comparison['verification'], 'reasons': ['No confirmed sellable quantity.']})
             continue
         results.append({'product': details, **comparison})
     if action in ('cheaper', 'alternatives') and product.generic_name:
@@ -259,7 +444,7 @@ def catalog_data(product, action, pharmacy_id, candidate=None):
 
         results.sort(key=ranking)
     return {
-        'product': product_data(product, stock),
+        'product': product_data(product, stock, pharmacy_id),
         'results': results,
         'exclusions': excluded,
         'has_comparison_data': not missing_fields(product),

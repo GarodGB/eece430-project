@@ -115,7 +115,9 @@ export function createApi(accessToken, onExpired, refreshToken) {
     purchaseOrders: (signal) => list('/api/reorder/orders/', { signal }),
     createPurchaseOrder: (payload) => request('/api/reorder/orders/', { method: 'POST', body: JSON.stringify(payload) }),
     updatePurchaseOrderStatus: (orderId, status, details = {}) => request(`/api/reorder/orders/${encodeURIComponent(orderId)}/`, { method: 'PATCH', body: JSON.stringify({ status, ...details }) }),
-    catalog: (kind, q, page, signal) => request(`/api/assistant/catalog/?${new URLSearchParams({ kind, q, page })}`, { signal }),
+    catalog: (kind, q, page, signal, mode) => request(`/api/assistant/catalog/?${new URLSearchParams({
+      kind, q, page, ...(mode && { mode }),
+    })}`, { signal }),
     catalogProduct: (key, action, other, signal) => request(assistantProductPath(key, action, other), { signal }),
     activeConversation: (signal) => request('/api/assistant/conversations/active/', { signal }),
     createConversation: () => request('/api/assistant/conversations/active/', { method: 'POST' }),

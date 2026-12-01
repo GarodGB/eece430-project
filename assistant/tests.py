@@ -72,6 +72,45 @@ class CatalogImportTests(TestCase):
         medicine.refresh_from_db()
         self.assertEqual(str(medicine.price), '10.00')
 
+    def test_reviewed_label_patch_and_regulator_groups_are_idempotent_and_unapproved(self):
+        plan_import(prepare([
+            row('lb-moph-101', release='', description='', warnings='', uses='', side_effects='',
+                label_url='', label_jurisdiction='', label_verified_on=None),
+            row('lb-moph-102', release=''),
+        ]), apply=True)
+        product = CatalogProduct.objects.get(key='lb-moph-101')
+        patch = self.path
+        patch.write_text(json.dumps([{
+            'key': product.key,
+            'expected': {key: getattr(product, key) for key in ('name', 'strength', 'pack_quantity', 'manufacturer')},
+            'fields': {'label_url': LABEL, 'label_jurisdiction': 'Lebanon',
+                       'label_verified_on': SNAPSHOT, 'description': 'Reviewed formulation description.'},
+        }]), encoding='utf-8')
+        groups = patch.with_name('groups.json')
+        groups.write_text(json.dumps({
+            'source': 'https://www.moph.gov.lb/reviewed-list.pdf',
+            'groups': [{'page': 7, 'reference': 'Fictional test group', 'codes': [101, 102]}],
+        }), encoding='utf-8')
+
+        def run(*args):
+            output = StringIO()
+            call_command('build_alternatives', '--catalog-patches', str(patch), '--evidence-groups',
+                         str(groups), '--sourced-only', *args, stdout=output)
+            return json.loads(output.getvalue())
+
+        self.assertEqual(run()['new_relationships'], 2)
+        self.assertFalse(CatalogAlternative.objects.exists())
+        self.assertEqual(run('--apply')['verified'], 0)
+        self.assertEqual(run('--apply')['new_relationships'], 0)
+        self.assertTrue(all(edge.specifications['basis'] == 'regulator_listing'
+                            for edge in CatalogAlternative.objects.all()))
+        product.refresh_from_db()
+        self.assertEqual(product.release, '')
+        self.assertEqual(str(product.price), '9.99')
+        CatalogProduct.objects.filter(pk=product.pk).update(description='Subsequent reviewed edit.')
+        with self.assertRaisesMessage(CommandError, 'existing description requires separate review'):
+            run('--apply')
+
     def test_duplicates_and_invalid_data_abort_entire_import(self):
         self.write([row('first'), row('another-key', name='FIRST')])
         with self.assertRaisesMessage(CommandError, 'Duplicate'):

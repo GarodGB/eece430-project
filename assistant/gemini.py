@@ -5,7 +5,10 @@ import re
 
 logger = logging.getLogger(__name__)
 DEFAULT_MODEL = 'gemini-3.1-flash-lite'
-CATALOG_VIEWS = ('', 'details', 'alternatives', 'compare', 'cheaper', 'available', 'uses', 'warnings', 'ingredients')
+CATALOG_VIEWS = ('', 'details', 'alternatives', 'compare', 'cheaper', 'available', 'uses', 'warnings', 'ingredients',
+                 'stocked_comparisons', 'local_alternatives', 'out_of_scope', 'substitutions',
+                 'substitution_prices', 'substitution_approval', 'substitution_stock', 'substitution_evidence',
+                 'catalog_research')
 
 
 def request_turn(key, model, message, context, tools):
@@ -39,6 +42,30 @@ def request_turn(key, model, message, context, tools):
                     'details, alternatives, compare, cheaper, available, uses, warnings or ingredients. '
                     'Requests to find substitutes or explain why documented candidates are comparable use alternatives. '
                     'Use compare only to compare two products. '
+                    'For sourced medicine substitute requests, including customers requesting unavailable medicines, '
+                    'use catalog view substitutions. Use substitution_stock for availability of prior candidates, '
+                    'and prefer these pharmacy-scoped inventory lookups for substitution requests. '
+                    'Use catalog_research only when asked to see broader catalog-only research leads. '
+                    'substitution_prices for cheaper candidates, substitution_approval for interchangeability '
+                    'and substitution_evidence for differences or why candidates match. Keep the last reference '
+                    'package when the user refers to it implicitly. Never infer clinical equivalence. '
+                    'A turn about previously displayed candidates is a lookup even when brief or informal. '
+                    'When local_substitution is true, use substitution_stock to check which candidate is stocked. '
+                    'For unrelated sports, geography, creative writing or account changes use out_of_scope. '
+                    'When substitution_scope is true, sales, broad inventory totals, rankings and other operations '
+                    'are out_of_scope. Inventory is only for availability of an identified medicine. '
+                    'Use local_alternatives when a pharmacist asks what they can offer from their own stock '
+                    'instead of a requested medicine, including indirect or misspelled requests, or asks '
+                    'for local availability and alternatives together. The first medicine is the requested '
+                    'product. Use out_of_scope for requests unrelated to medicines or pharmacy operations. '
+                    'In catalog_kind demo, focus on finding locally available fictional alternatives. Use '
+                    'local_alternatives for a medicine name alone, or for a quantity follow-up when '
+                    'local_substitution is true. Route other data requests to out_of_scope. '
+                    'For a named medicine in local inventory use inventory with medicine availability. '
+                    'Use inventory summary for pharmacy-wide counts only. '
+                    'When asked which medicines the pharmacy has that have substitutes, use catalog with '
+                    'stocked_comparisons. This filters the original products by local sellable stock. '
+                    'Use the selected package when the same brand is named without a different strength or pack. '
                     'For inventory or sales rankings and price ranges, use ranking. Select the metric and direction: '
                     'selling_price is POS unit price, acquisition_cost is only for explicit buying cost, quantity '
                     'is sellable stock, units_sold ranks sales volume, revenue and gross_profit are historical POS '

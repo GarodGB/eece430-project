@@ -29,7 +29,7 @@ DOMAINS = {
 }
 OWNER_TOOLS = {'sales', 'purchase_orders', 'suppliers', 'insurance'}
 TOOL_VIEWS = {
-    'inventory': ('summary', 'lowest', 'low stock'),
+    'inventory': ('summary', 'lowest', 'low stock', 'medicine availability'),
     'expiry': ('expiring', 'expired'),
     'forecasts': ('soonest',),
     'sales': ('today', 'yesterday', 'this week', 'last week', 'this month', 'last month'),

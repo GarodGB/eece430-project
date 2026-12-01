@@ -9,6 +9,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
 from accounts.permissions import IsPharmacyStaff
+from inventory.availability import sellable_quantity, with_availability
+from inventory.models import Stock
 
 from .gemini import presentation, select_tools, small_talk
 from .conversations import redact_text, refreshed_context, scoped
@@ -16,6 +18,7 @@ from .language import REPHRASE, brand_suggestions, normalize, social_reply
 from .models import CatalogProduct
 from .operations import OWNER_TOOLS, TOOL_VIEWS, operation_request, retrieve_operation
 from .primary import logger as provider_logger, primary_turn
+from .reasoning import run_reasoning
 from .references import general_reference, ingredient_reference
 from .rankings import OWNER_METRICS, PRICE, VIEWS, execute_ranking, requested_view
 from .views import catalog_data, catalog_overview
@@ -59,6 +62,8 @@ class ChatInput(serializers.Serializer):
     page = serializers.IntegerField(min_value=1, max_value=1000, default=1)
     conversation = serializers.CharField(max_length=3000, required=False)
     conversation_id = serializers.UUIDField(required=False)
+    substitution_scope = serializers.BooleanField(default=False)
+    grounded_tools = serializers.BooleanField(default=False)
 
 
 class ChatThrottle(UserRateThrottle):
@@ -91,6 +96,7 @@ def unseal(request, data):
 
 
 STRENGTH = r'\d+(?:\.\d+)?\s*(?:mcg|mg|g|iu|ml|%)'
+PACKAGE_STRENGTH = re.compile(r'(?<!\w)' + STRENGTH + r'(?:\s*/\s*(?:\d+(?:\.\d+)?\s*)?(?:mcg|mg|g|iu|ml|%))*')
 ORDINALS = {'first': 0, 'second': 1, 'third': 2, 'fourth': 3, 'fifth': 4}
 OPTION_REFERENCE = re.compile(
     r'\b(?:the )?(first|second|third|fourth|fifth) (?:one|option|candidate|alternative|medicine|product)\b'
@@ -126,6 +132,8 @@ def resume_message(message, state, data, queryset):
 
 
 def operation_response(request, data, message, state):
+    if data.get('substitution_scope'):
+        return None
     tools, vocabulary = operation_request(message)
     if not tools and re.fullmatch(r'(?:and |what about )?(?:yesterday|today|(?:this|last|previous) (?:week|month)|pending|sent|received)[?.!]?', message):
         tools = state.get('operations', [])
@@ -154,6 +162,8 @@ def operation_response(request, data, message, state):
 
 def semantic_operation(request, data, message):
     """Let Gemini select a read-only tool when deterministic routing is inconclusive."""
+    if data.get('substitution_scope'):
+        return None
     _, vocabulary = operation_request(message)
     if len(vocabulary.split()) < 2 or not legacy_provider_allowed(request):
         return None
@@ -169,7 +179,11 @@ def semantic_operation(request, data, message):
                      'conversation': seal(request, data['kind'], operations=tools, recap=answer[:1300])})
 
 
+LOCAL_INVENTORY = re.compile(r'\b(?:inventory|on hand|in stock|(?:my|our) pharmacy|on (?:our|my|the) shelves|(?:i|we) (?:have|stock|carry))\b')
+STOCK_LOOKUP = re.compile(r'\b(?:have|carry|stock\w*|available|availability|inventory|on hand|left)\b')
+
 OVERVIEW_LABELS = {
+    'stocked_comparisons': 'Medicines available to sell in your pharmacy with documented comparison candidates',
     'with_comparisons': 'Packages with documented comparison candidates',
     'without_comparisons': 'Packages without current saved comparison candidates',
     'cheaper_catalog': 'Lower-priced documented comparison pairs',
@@ -204,6 +218,10 @@ def overview_request(message, selected):
         return [], {}
     if re.search(r'\b(?:no|without)\s+(?:saved\s+)?(?:alternatives?|substitutes?|comparisons?)\b', clean):
         return ['without_comparisons'], {}
+    if general and LOCAL_INVENTORY.search(clean) and not re.search(
+        r'\b(?:which|what) (?:cheaper |comparable )?(?:alternatives?|substitutes?|comparable products)\b', clean,
+    ):
+        return ['stocked_comparisons'], {}
     if re.search(r'\b(?:available|stock|stocked|sellable|in my pharmacy)\b', clean):
         return ['pharmacy_comparables'], {}
     if re.search(r'\bcheapest\b', clean):
@@ -217,7 +235,7 @@ def overview_request(message, selected):
 
 def overview_response(data, intents, filters, request):
     plan = {'intent': intents[0], 'style': 'direct', 'engine': 'catalog'}
-    if data['kind'] == 'sourced' and legacy_provider_allowed(request):
+    if intents[0] != 'stocked_comparisons' and data['kind'] == 'sourced' and legacy_provider_allowed(request):
         plan = presentation(intents, {'scope': 'catalog overview'})
     action = plan['intent']
     overview = catalog_overview(data['kind'], action, request.user.pharmacy_id, data['page'], **filters)
@@ -225,9 +243,12 @@ def overview_response(data, intents, filters, request):
     answer = f'{label}.'
     if not overview['entries']:
         answer = f'No results on this page. {label}.'
+        if action == 'stocked_comparisons':
+            answer = ('I found no medicines with both confirmed sellable stock in your pharmacy and documented '
+                      'comparison candidates on this page. Unlinked catalog packages cannot be counted as stocked.')
         if action == 'pharmacy_comparables' and data['kind'] == 'sourced':
             answer += ' Availability requires an exact inventory link and sellable stock in your pharmacy.'
-    elif action in ('with_comparisons', 'cheaper_catalog', 'cheapest_catalog', 'pharmacy_comparables'):
+    elif action in ('stocked_comparisons', 'with_comparisons', 'cheaper_catalog', 'cheapest_catalog', 'pharmacy_comparables'):
         answer += (' Demo results are synthetic.' if data['kind'] == 'demo' else
                    ' Unverified candidates require pharmacist review.')
     elif action == 'without_comparisons':
@@ -273,10 +294,10 @@ def resolve_products(queryset, message, selected, alternative, focus, comparativ
             if not narrowed:
                 return None, None, group[:12]
             group = narrowed
-        known = [row for row in group if row in (selected, alternative)]
-        if len(group) > 1 and len(known) != 1:
+        known = selected if selected in group else alternative if alternative in group else None
+        if len(group) > 1 and known is None:
             return None, None, group[:12]
-        resolved.append(known[0] if known else group[0])
+        resolved.append(known or group[0])
     if len(resolved) > 2 or (len(resolved) == 2 and not comparative):
         return None, None, resolved[:12]
     if len(resolved) == 2:
@@ -292,6 +313,47 @@ def resolve_products(queryset, message, selected, alternative, focus, comparativ
     if not resolved and re.search(r'\b(?:that|the) (?:alternative|candidate)\b', message):
         return alternative, None, []
     return (resolved[0] if resolved else focus or selected), None, []
+
+
+def inventory_lookup(request, data, message, planned):
+    """Resolve a named stock question against pharmacy SKUs and explicit catalog links."""
+    if not planned and not (STOCK_LOOKUP.search(message) and LOCAL_INVENTORY.search(message)):
+        return None
+    stocks = Stock.objects.filter(pharmacy_id=request.user.pharmacy_id)
+    names = stocks.order_by().values_list('medicine_id', 'medicine__name').distinct()
+    compact = re.sub(r'(?<=\d)\s+(?=(?:mcg|mg|g|iu|ml)\b)', '', message)
+    matches = set()
+    for pk, name in names:
+        label = re.sub(r'(?<=\d)\s+(?=(?:mcg|mg|g|iu|ml)\b)', '', name.casefold())
+        if re.search(r'(?<!\w)' + re.escape(label) + r'(?!\w)', compact):
+            matches.add(pk)
+    products = [product for group in named_products(CatalogProduct.objects.filter(kind=data['kind']), message)
+                for product in group]
+    if (not products and data['substitution_scope'] and data.get('selected_key')
+            and re.search(r'\b(?:it|this (?:medicine|product))\b', message)):
+        products = list(CatalogProduct.objects.filter(kind=data['kind'], key=data['selected_key']))
+    strengths = {re.sub(r'\s+', '', value) for value in re.findall(r'\b' + STRENGTH + r'(?!\w)', message)}
+    if strengths:
+        products = [product for product in products if re.sub(r'\s+', '', product.strength.casefold()) in strengths]
+    links = {product.medicine_id for product in products if product.medicine_id}
+    rows = list(with_availability(stocks.filter(medicine_id__in=links if products else matches)).order_by(
+        'medicine__name', 'medicine_id',
+    ).values_list('medicine__name', 'medicine_id', 'total_quantity', 'reserved_quantity').distinct()[:11])
+    if rows:
+        lines = [f'{name}: {sellable_quantity(total, reserved):,} units available to sell.'
+                 for name, _, total, reserved in rows[:10]]
+        if len(rows) > 10:
+            lines.append('More matches exist. Specify a strength or exact product to narrow the results.')
+        return 'In your pharmacy:\n' + '\n'.join(lines)
+    if products and any(not product.medicine_id for product in products):
+        brand = catalog_brand(products[0]).upper()
+        return (f'Stock availability for {brand} is unknown. I found it in the catalog, but one or more '
+                'matching packages lack an exact inventory link and I found no confirmed stock in your pharmacy.')
+    if products or planned:
+        if products and links:
+            return 'The linked catalog packages have zero sellable stock in your pharmacy.'
+        return 'I found no matching inventory record in your pharmacy. Check the exact product name or strength.'
+    return None
 
 
 def public_evidence(data, action):
@@ -429,16 +491,292 @@ def comparison_text(intent, data, style):
     return '\n\n'.join(sections)
 
 
+SUBSTITUTION_SCOPE = 'I can help you find medicine alternatives available in your pharmacy.'
+SUBSTITUTION_REQUEST = re.compile(r'\b(?:substitut\w*|alternatives?|replace|instead|similar|same ingredient|anything else|what can i offer)\b')
+SUBSTITUTION_FOLLOWUP = re.compile(r'\b(?:how many|available|in stock|what can i offer)\b')
+SUBSTITUTION_VIEWS = {'substitutions', 'substitution_prices', 'substitution_stock',
+                      'substitution_approval', 'substitution_evidence', 'catalog_research'}
+
+
+def pharmacy_alternatives(request, data, message, state, planned, view=None):
+    demo = data['kind'] == 'demo'
+    requested = SUBSTITUTION_REQUEST.search(message)
+    pending_keys = state.get('pending_packages', [])
+    selected = data.get('selected_key') or state.get('selected')
+    strength_reply = re.fullmatch(r'(?:(?:what about|and) (?:the )?)?' + STRENGTH + r'[?!.]?', message)
+    followup = bool(state.get('local_substitution') and (SUBSTITUTION_FOLLOWUP.search(message)
+                    or strength_reply
+                    or (data['substitution_scope'] and (STOCK_LOOKUP.search(message) or LOCAL_INVENTORY.search(message)
+                                                       or re.search(r'\bsell\b', message))
+                        and re.search(r'\b(?:which|those|one|alternatives?)\b', message))))
+    if not (demo or planned or followup or pending_keys or requested and (data['substitution_scope'] or
+            LOCAL_INVENTORY.search(message) or re.search(r'\binstead\b', message))):
+        return None
+    queryset = CatalogProduct.objects.filter(kind=data['kind'])
+    groups = named_products(queryset, message)
+    if data['substitution_scope'] and not groups:
+        linked = queryset.filter(medicine_id__in=Stock.objects.filter(
+            pharmacy_id=request.user.pharmacy_id,
+        ).values('medicine_id')).select_related('medicine')
+        exact = [p for p in linked if re.search(
+            r'(?<!\w)' + re.escape(p.medicine.name.casefold()) + r'(?!\w)', message,
+        )]
+        if exact:
+            groups = [exact]
+    if not groups and strength_reply:
+        if pending_keys:
+            groups = [list(queryset.filter(key__in=pending_keys))]
+        elif followup and selected:
+            anchor = queryset.filter(key=selected).first()
+            if anchor:
+                groups = [[p for group in named_products(queryset, catalog_brand(anchor))
+                           for p in group if catalog_brand(p) == catalog_brand(anchor)]]
+    if demo and not groups and re.search(r'\badol\b', message):
+        groups = [list(queryset.filter(key='demo-adol-beirut'))]
+    discover = view == 'catalog_research' or not demo and (
+        data['substitution_scope'] or view in SUBSTITUTION_VIEWS or state.get('discovery')
+    )
+    inventory_mode = data['substitution_scope'] and view != 'catalog_research'
+    lookup_action = 'inventory_substitutions' if inventory_mode else 'substitutions' if discover else 'available'
+    if not (planned or followup or pending_keys and groups or requested and (demo or data['substitution_scope'] or LOCAL_INVENTORY.search(message) or
+            re.search(r'\binstead\b', message)) or demo and groups):
+        return None
+    if not (demo or planned or followup or groups or data['substitution_scope'] and (selected or requested)):
+        return None
+    products = [product for group in groups for product in group]
+    strength = re.search(STRENGTH, message)
+    if strength and products:
+        match = re.sub(r'\s+', '', strength[0])
+        products = [product for product in products if re.sub(r'\s+', '', product.strength.casefold()) == match]
+        if not products:
+            return Response({'answer': 'I found the brand, but no exact package with that strength.'})
+    if not products and selected:
+        if selected in pending_keys or followup or not requested or not re.search(r'\b(?:for|instead of)\s+\w+', message):
+            products = list(queryset.filter(key=selected))
+    if not products and strength and state.get('pending'):
+        prior = named_products(queryset, normalize(state['pending']))
+        match = re.sub(r'\s+', '', strength[0])
+        products = [product for group in prior for product in group
+                    if re.sub(r'\s+', '', product.strength.casefold()) == match]
+    preferred = [product for product in products if product.key == selected]
+    if preferred and len(groups) <= 1:
+        products = preferred
+    if not products:
+        names = [catalog_brand(product) for product in queryset.only('name', 'strength')]
+        suggestions = brand_suggestions(message, names)
+        if suggestions:
+            choices = [product for product in queryset.only('name', 'strength', 'key', 'pack_quantity', 'pack_unit', 'form')
+                       if catalog_brand(product) in suggestions][:15]
+            return Response({
+                'answer': f"Did you mean {', '.join(name.upper() for name in suggestions)}? Tell me the strength or choose the exact package.",
+                'choices': [{'key': p.key, 'name': p.name, 'strength': p.strength, 'form': p.form,
+                             'pack_quantity': p.pack_quantity, 'pack_unit': p.pack_unit} for p in choices],
+                'context': {'selected_key': ''},
+                'conversation': seal(request, data['kind'], pending_packages=[p.key for p in choices], discovery=True),
+            })
+        return Response({'answer': 'Which medicine would you like me to find alternatives for?'})
+    if len(products) > 1:
+        if discover or inventory_mode:
+            rows = [catalog_data(package, lookup_action, request.user.pharmacy_id)
+                    for package in products[:10]]
+            summaries = []
+            for row in rows:
+                package = row['product']
+                matches = [item for item in row['results'] if item['category'] != 'packaging']
+                stocked = sum(bool(item['product']['available_to_sell']) for item in matches)
+                packaging = len(row['results']) - len(matches)
+                label = f"{package['strength']}, {package['pack_quantity']} {package['pack_unit']}".strip(', ')
+                if len(groups) > 1:
+                    label = f"{package['name']} {label}"
+                kind = 'inventory' if inventory_mode else 'documented'
+                line = f'{label} · {len(matches)} {kind} candidates, {stocked} with confirmed stock'
+                if packaging:
+                    line += f', {packaging} packaging options'
+                summaries.append(line + '.')
+            return Response({'answer': 'Which strength or package did you mean?\n\n' + '\n'.join(summaries),
+                             'tools': ['catalog', 'inventory'],
+                             'choices': [row['product'] for row in rows],
+                             'context': {'selected_key': ''},
+                             'conversation': seal(request, data['kind'], pending=data['message'],
+                                                  pending_packages=[row['product']['key'] for row in rows], discovery=True)})
+        keys = [product.pk for product in products]
+        packages = queryset.filter(pk__in=keys, comparison_candidates__active=True).distinct().order_by('key')[:10]
+        summaries = []
+        for package in packages:
+            result = catalog_data(package, 'available', request.user.pharmacy_id)
+            if result['results'] or any('stock_status' in row for row in result['exclusions']):
+                label = f'{package.name}, {package.strength}, {package.pack_quantity} {package.pack_unit}'
+                summaries.append(f'{label}\n{answer_text("local_alternatives", result, "direct")}')
+        answer = '\n\n'.join(summaries) or 'No current documented alternatives were found for the matching packages.'
+        return Response({'answer': answer, 'tools': ['catalog', 'inventory']})
+    product = products[0]
+    result = catalog_data(product, lookup_action, request.user.pharmacy_id)
+    style = 'direct'
+    if planned and getattr(request, 'provider_reason', None) == 'lookup':
+        style = presentation(['local_alternatives'], {
+            'synthetic_demo': demo, 'has_sellable_candidates': any(
+                row['product']['available_to_sell'] for row in result['results']
+            ),
+            'original_unavailable': result['product']['available_to_sell'] == 0,
+        })['style']
+    answer = substitution_summary(result, view, style) if discover or inventory_mode else answer_text('local_alternatives', result, style)
+    reference = OPTION_REFERENCE.search(message)
+    if (discover or inventory_mode) and reference and not groups and state.get('selected') == product.key:
+        index = ORDINALS[reference[1]]
+        prior_options = state.get('options', [])
+        choice = next((row['product'] for row in result['results']
+                       if index < len(prior_options) and row['product']['key'] == prior_options[index]), None)
+        if choice:
+            inventory = choice['inventory']
+            stock = inventory['sellable_quantity']
+            status = ('is confirmed not carried' if inventory['status'] == 'not_carried' else
+                      'has unknown stock availability' if stock is None else f'has {stock} sellable packs')
+            answer = f"{choice['name']} {choice['strength']} ({choice['pack_quantity']} {choice['pack_unit']}) {status}.\n\n{answer}"
+    if followup and not discover and not inventory_mode and not groups and result['results']:
+        answer = answer.split('\n\n', 1)[-1] if not demo else answer
+    options = [row['product']['key'] for row in result['results'][:10]]
+    context = {'selected_key': product.key, 'alternative_key': options[0] if len(options) == 1 else '',
+               'focused_key': product.key}
+    return Response({
+        'answer': answer, 'action': 'catalog_research' if view == 'catalog_research' else lookup_action, 'result': result,
+        'tools': ['catalog', 'inventory'],
+        'selected_key': product.key, 'context': context,
+        'conversation': seal(request, data['kind'], selected=product.key, options=options,
+                             local_substitution=True, discovery=bool(discover or inventory_mode), recap=answer[:1300]),
+    })
+
+
+def substitution_summary(result, view, style='direct'):
+    product = result['product']
+    label = f"{product['name']} {product['strength']} ({product['pack_quantity'] or 'unknown'} {product['pack_unit'] or 'pack units'})"
+    quantity = product['available_to_sell']
+    stock = ('stock availability is unknown because no exact SKU is linked' if quantity is None else
+             f'{quantity} sellable packs in your pharmacy' if quantity else 'out of sellable stock in your pharmacy')
+    if product['inventory']['status'] == 'not_carried':
+        stock = 'your pharmacy has confirmed it does not carry this package'
+    rows = [row for row in result['results'] if row['category'] != 'packaging']
+    leads = sum(row['category'] == 'regulator_lead' for row in rows)
+    stocked = [row for row in rows if row['product']['available_to_sell']]
+    approved = [row for row in rows if row['verification'] == 'verified']
+    packaging = sum(row['category'] == 'packaging' for row in result['results'])
+    count = f'{len(rows)} comparison candidates, {len(stocked)} with confirmed stock, {len(approved)} pharmacist-approved.'
+    if leads:
+        count += f' {leads} regulator-listed leads. Release or formulation equivalence remains unverified.'
+    if stocked:
+        item = stocked[0]['product']
+        count += f" {item['name']} {item['strength']} has {item['available_to_sell']} sellable packs."
+    if packaging:
+        count += f' {packaging} same-product packaging options shown separately.'
+    if result['candidate_count'] > len(result['results']):
+        count += f" Showing {len(result['results'])} of {result['candidate_count']} documented options."
+    if view == 'substitution_prices':
+        reference_inventory = product['inventory']
+        pos_currency = reference_inventory['pos_currency']
+        pos_options = [
+            row['product'] for row in stocked
+            if row['match']['basis'] == 'pack' and row['product']['inventory']['pos_price']
+            and row['product']['inventory']['pos_currency'] == pos_currency
+        ]
+        if reference_inventory['pos_price'] and pos_options:
+            lowest_pos = min(Decimal(option['inventory']['pos_price']) for option in pos_options)
+            names = ', '.join(option['name'] for option in pos_options
+                              if Decimal(option['inventory']['pos_price']) == lowest_pos)
+            savings = Decimal(reference_inventory['pos_price']) - lowest_pos
+            count += f' Lowest matched-pack pharmacy POS price: {names}, {pos_currency} {lowest_pos} per inventory unit.'
+            if savings > 0:
+                count += f' That is {pos_currency} {savings} less per inventory unit.'
+        for basis in ('pack', 'unit'):
+            comparable = [row for row in stocked if row['comparison'] and
+                          row['comparison'].get('basis', 'pack') == basis]
+            if not comparable:
+                continue
+            def amount(row):
+                price = Decimal(row['product']['price'])
+                return price / row['product']['pack_quantity'] if basis == 'unit' else price
+            lowest = min(amount(row) for row in comparable)
+            leaders = [row for row in comparable if amount(row) == lowest]
+            first = leaders[0]['comparison']
+            names = ', '.join(row['product']['name'] for row in leaders)
+            price = first['candidate_unit_price'] if basis == 'unit' else leaders[0]['product']['price']
+            unit = ('one ' + first['unit'].rstrip('s')) if basis == 'unit' else 'comparable pack'
+            count += f" Lowest comparable published price per {unit}: {names}, {first['currency']} {price}."
+        if not any(row['comparison'] for row in stocked):
+            count += ' No confirmed in-stock candidate has a comparable published price.'
+    if view == 'substitution_approval' and not approved:
+        count += ' Clinical interchangeability has not been established. Pharmacist review is required.'
+    if view == 'substitution_evidence':
+        reasons = list(dict.fromkeys(row['match']['reason'] for row in rows))
+        if reasons:
+            count += '\n\nWhy these products were identified: ' + ' '.join(reasons[:3])
+            count += ' Check the exact package codes and source documents in the evidence details.'
+    if result['missing_fields']:
+        count += ' Missing comparison evidence: ' + ', '.join(
+            field.replace('_', ' ') for field in result['missing_fields']) + '.'
+    if product['kind'] == 'demo':
+        count += ' Fictional demonstration only.'
+    if view == 'catalog_research':
+        return f'Catalog research for {label}. {count}'
+    if not stocked:
+        return f'No evidence-supported potential alternative has confirmed sellable stock in your pharmacy.\n\n{label}: {stock}. {count}'
+    return f'{count}\n\n{label}: {stock}.' if style == 'context' else f'{label}: {stock}. {count}'
+
+
 def answer_text(intent, data, style):
     product = data['product']
     if intent in COMPARATIVE:
         return comparison_text(intent, data, style)
+    if intent == 'local_alternatives':
+        if product['kind'] == 'demo':
+            name = product['name']
+            quantity = product['available_to_sell']
+            lead = (f'{name} is unavailable at your pharmacy.' if quantity == 0 else
+                    f'{name} has {quantity} packs available at your pharmacy.' if quantity is not None else
+                    f'Stock availability for {name} is unknown.')
+            candidates = [f"{row['product']['name']} has {row['product']['available_to_sell']} "
+                          f"{'pack' if row['product']['available_to_sell'] == 1 else 'packs'} available."
+                          for row in data['results'][:5]]
+            if not candidates:
+                candidates = [
+                    f"{row['name']} has {'unknown stock availability' if row['stock_status'] == 'unknown' else 'zero sellable packs'}."
+                    for row in data['exclusions'][:10] if 'stock_status' in row
+                ] or ['No documented alternative was found.']
+            if style == 'context' and data['results']:
+                candidates[0] = 'At your pharmacy, ' + candidates[0]
+            return ' '.join([lead, *candidates, 'This is a simulated substitution for the university demo.'])
+        label = f"{product['name']} {product['strength']}".strip()
+        if product['available_to_sell'] is None:
+            lead = f"I can’t confirm stock for {label}. This package has no verified inventory link."
+        elif product['available_to_sell'] == 0:
+            lead = f"{label} has no sellable stock at your pharmacy."
+        else:
+            lead = f"{label} has {product['available_to_sell']} units available to sell at your pharmacy."
+        rows = data['results']
+        if not rows:
+            candidates = [item for item in data['exclusions'] if 'stock_status' in item]
+            if not candidates:
+                return lead + ' There are no current eligible comparison records for this exact package.'
+            lines = [f"{item['name']} {item['strength']} ({item['pack_quantity']} {item['pack_unit']})"
+                     f" — stock: {item['stock_status']}; review: {item['verification']}."
+                     for item in candidates[:10]]
+            return lead + ' I found no documented candidates with confirmed available stock. Catalog matches:\n' + '\n'.join(lines)
+        lines = []
+        for row in rows[:5]:
+            item = row['product']
+            status = ('Synthetic demo' if item['kind'] == 'demo' else
+                      'Pharmacist-approved substitution' if row['verification'] == 'verified' else
+                      'Unverified comparison candidate, pharmacist review required')
+            quantity = item['available_to_sell']
+            lines.append(f"{item['name']} {item['strength']} ({item['pack_quantity']} {item['pack_unit']}) "
+                         f"— {quantity} available. {status}.")
+        candidates = '\n'.join(lines) + ('\nMore results are shown below.' if len(rows) > 5 else '')
+        return (candidates + '\n\n' + lead) if style == 'context' else (lead + '\n\n' + candidates)
     if intent == 'alternatives':
         if not data['results']:
-            fields = ', '.join(field.replace('_', ' ') for field in data['missing_fields'])
-            return (f"No supported candidates for {product['name']}. "
-                    + (f"Missing catalog fields: {fields}." if fields
-                       else "There is no active saved relationship that meets the comparison criteria.")
+            fields = ', '.join('release type' if field == 'release' else field.replace('_', ' ')
+                               for field in data['missing_fields'])
+            return (f"I found no documented comparison candidates for {product['name']} {product['strength']}. "
+                    + (f"The catalog is missing: {fields}." if fields
+                       else "There is no saved comparison that meets the evidence requirements.")
                     + (' See the exclusion reasons below.' if data['exclusions'] else ''))
         approved = sum(row['verification'] == 'verified' for row in data['results'])
         if product['kind'] == 'demo':
@@ -457,7 +795,7 @@ def answer_text(intent, data, style):
                   f"Warnings: {product['warnings'] or 'Unavailable.'}")
     elif intent == 'available':
         stock_product = data.get('candidate') or product
-        if stock_product['kind'] == 'demo':
+        if stock_product['kind'] == 'demo' and not stock_product['inventory_linked']:
             quantity = stock_product['simulated_available']
             answer = f'Simulated sellable quantity: {quantity}.' if quantity is not None else 'Simulated quantity is unknown.'
         elif not stock_product['inventory_linked']:
@@ -469,6 +807,74 @@ def answer_text(intent, data, style):
     else:
         answer = product['description'] or 'A sourced description is unavailable for this package.'
     return lead + answer
+
+
+def grounded_response(request, data, turn, state):
+    outcome, items = turn['outcome'], turn['items']
+    payload = {'engine': 'gemini' if turn['model'] else 'catalog', 'model': turn['model'],
+               'provider_reason': request.provider_reason, 'provider_trace': request.provider_trace,
+               'tool_trace': turn['trace']}
+    if outcome in ('scope', 'greeting'):
+        payload['answer'] = SUBSTITUTION_SCOPE if outcome == 'scope' else 'Hello. How can I help with medicine alternatives?'
+        return Response(payload)
+    if outcome in ('identity', 'clarify'):
+        choices = items[0][2]['choices']
+        payload.update(
+            answer=('Which exact medicine or strength did you mean?' if choices else
+                    'No documented package matched that identity. Check the name, strength or catalog identifier.'),
+            **({'choices': choices, 'context': {'selected_key': ''}} if choices else {}),
+            conversation=seal(request, data['kind'], pending_packages=[row['key'] for row in choices], discovery=True),
+        )
+        return Response(payload)
+    rendered = []
+    for name, args, _, result in items:
+        focus = args['focus']
+        if name == 'find_alternatives':
+            intent = {'price': 'substitution_prices', 'evidence': 'substitution_evidence',
+                      'approval': 'substitution_approval'}.get(focus)
+            action = 'inventory_substitutions' if args['scope'] == 'inventory' else 'catalog_research'
+            answer = substitution_summary(result, intent if action == 'inventory_substitutions' else action)
+        elif name == 'compare_packages':
+            action = 'compare'
+            answer = comparison_text({'price': 'compare', 'approval': 'substitution', 'evidence': 'compare'}[focus],
+                                     result, 'direct')
+        else:
+            action = 'available' if focus == 'stock' else focus
+            if focus == 'stock':
+                item = result['product']
+                inventory = item['inventory']
+                status = inventory['status']
+                label = f"{item['name']} {item['strength']}".strip()
+                answer = {
+                    'in_stock': f"{label} has {inventory['sellable_quantity']} sellable units in your pharmacy.",
+                    'out_of_stock': f'{label} has zero sellable stock in your pharmacy.',
+                    'not_carried': f'{label} is confirmed not carried in your pharmacy.',
+                    'unknown': f'Stock availability for {label} is unknown because no exact SKU is linked.',
+                }[status]
+            else:
+                answer = answer_text(action, result, 'direct')
+        rendered.append((name, action, result, answer))
+    anchor = next((item for item in rendered if item[0] == 'find_alternatives'), rendered[0])
+    _, action, result, _ = anchor
+    selected = result['product']['key']
+    focused = selected
+    if anchor[0] == 'inspect_product' and selected in state.get('options', []) and state.get('selected'):
+        selected = state['selected']
+    options = [row['product']['key'] for row in result.get('results', [])[:12]]
+    if not options and state.get('selected') == selected:
+        options = state.get('options', [])[:12]
+    if not options and result.get('candidate'):
+        options = [result['candidate']['key']]
+    answer = '\n\n'.join(dict.fromkeys(item[3] for item in rendered))
+    if not turn['model']:
+        answer = 'The lookup ended before Gemini could finish. Here are the facts Django verified.\n\n' + answer
+    payload.update(answer=answer, action=action, result=result, selected_key=selected,
+                   tools=list(dict.fromkeys(item[0] for item in rendered)),
+                   context={'selected_key': selected, 'focused_key': focused},
+                   conversation=seal(request, data['kind'], selected=selected, focused=focused, options=options,
+                                     local_substitution=bool(options or anchor[0] == 'find_alternatives'),
+                                     discovery=True, recap=answer[:1300]))
+    return Response(payload)
 
 
 @api_view(['POST'])
@@ -493,19 +899,47 @@ def assistant_chat(request):
                if name not in OWNER_TOOLS or request.user.role == 'owner'}
     allowed['ranking'] = tuple(view for view in VIEWS
                                if request.user.role == 'owner' or view.rsplit('_', 1)[0] not in OWNER_METRICS)
+    if data['substitution_scope']:
+        allowed = {'inventory': ('medicine availability',)}
     context = {key: state[key] for key in (
         'selected', 'alternative', 'focused', 'operations', 'choices', 'options', 'cheaper', 'dialogue', 'ranking',
+        'pending_packages',
     ) if key in state}
     if recent:
         context['recent_questions'] = recent
+    context['catalog_kind'] = data['kind']
+    context['substitution_scope'] = data['substitution_scope']
+    if state.get('local_substitution'):
+        context['local_substitution'] = True
     if data.get('selected_key'):
         # The browser-selected package is used locally. Only a matching catalog key goes to the provider.
         key = CatalogProduct.objects.filter(kind=data['kind'], key=data['selected_key']).values_list('key', flat=True).first()
         if key:
             context['selected'] = key
-    plan = primary_turn(request, data['message'], context, allowed, ChatThrottle().allow_request(request, assistant_chat))
+    permitted = ChatThrottle().allow_request(request, assistant_chat)
+    if data['grounded_tools'] and data['substitution_scope']:
+        explicit = [p for group in named_products(
+            CatalogProduct.objects.filter(kind=data['kind']), normalize(data['message']),
+        ) for p in group]
+        mentioned_strengths = PACKAGE_STRENGTH.findall(normalize(data['message']))
+        if len(mentioned_strengths) == 1 and explicit:
+            expected = re.sub(r'\s+', '', mentioned_strengths[0])
+            # A single strength can disambiguate one brand. Multi-product requests keep both identities.
+            if len({catalog_brand(p) for p in explicit}) == 1:
+                context['explicit_strength'] = expected
+                explicit = [p for p in explicit if re.sub(r'\s+', '', p.strength.casefold()) == expected]
+        context['explicit_packages'] = [p.key for p in explicit[:15]]
+        turn = run_reasoning(request, data, context, permitted)
+        if turn:
+            return grounded_response(request, data, turn, state)
+        plan = None
+    else:
+        plan = primary_turn(request, data['message'], context, allowed, permitted)
     message = normalize(data['message'])
-    rejected_scope = ADVICE.search(message) or re.search(
+    advice_text = message
+    if data['substitution_scope'] and SUBSTITUTION_REQUEST.search(message):
+        advice_text = re.sub(r'\bcan (?:i|we) use\b', '', advice_text)
+    rejected_scope = ADVICE.search(advice_text) or re.search(
         r'\b(?:another|other|all|every|different) pharmac(?:y|ies)\b|\bpharmacy\s+(?:id\s*)?#?\d+\b|'
         r'\b(?:sql|policy numbers?|daman (?:numbers?|ids?))\b', message,
     )
@@ -520,7 +954,7 @@ def assistant_chat(request):
     comparison_scope = re.search(r'\b(?:substitutes?|alternatives?|comparables?|therapeutic equivalence)\b', message) or (
         state.get('options') and re.search(r'\b(?:which one|that one|among these)\b.*\b(?:cheaper|cheapest|price)\b', message)
     )
-    ranking = (requested or proposed) if not comparison_scope else None
+    ranking = (requested or proposed) if not comparison_scope and not data['substitution_scope'] else None
     required_tool = None
     if not requested and not comparison_scope:
         if re.search(r'\b(?:revenue|earn\w*|sales total)\b', message) and re.search(r'\b(?:how much|today|yesterday|last|this)\b', message):
@@ -532,7 +966,94 @@ def assistant_chat(request):
     needs_catalog = bool(general_reference(message) or (state.get('options') and OPTION_REFERENCE.search(message)) or (context.get('selected') and re.search(
         r'\b(?:substitut\w*|alternatives?|comparable|strength|available|ingredients?|warnings?)\b', message
     )))
-    if ranking and not rejected_scope:
+    view = plan.get('view') if plan else None
+    local_alternatives = view == 'local_alternatives' or bool(
+        (comparison_scope or re.search(r'\b(?:instead|what else (?:can|could))\b', message))
+        and LOCAL_INVENTORY.search(message)
+        and named_products(CatalogProduct.objects.filter(kind=data['kind']), message)
+    )
+    overview, filters = overview_request(message, data.get('selected_key')) if comparison_scope and not local_alternatives else ([], {})
+    stocked_comparisons = overview == ['stocked_comparisons'] or (
+        view == 'stocked_comparisons' and bool(LOCAL_INVENTORY.search(message)) and bool(comparison_scope)
+    )
+    stock_answer = None
+    if (not rejected_scope and not local_alternatives and not requested and not comparison_scope and not required_tool
+            and not set(local_tools) - {'inventory'} and not PRICE.search(message)):
+        stock_answer = inventory_lookup(request, data, message, view == 'medicine availability')
+    if data['substitution_scope'] and (getattr(request, 'provider_reason', None) == 'privacy_guard' or
+            required_tool or set(local_tools) - {'inventory'} or
+            requested and view not in SUBSTITUTION_VIEWS and not state.get('discovery') and not comparison_scope):
+        rejected_scope = True
+    lookup_view = view
+    if data['substitution_scope'] and not rejected_scope:
+        catalog_requested = re.search(r'\bcatalog\b', message) and re.search(r'\b(?:research|leads|comparisons)\b', message)
+        if catalog_requested:
+            lookup_view = 'catalog_research'
+        elif lookup_view == 'catalog_research':
+            lookup_view = 'substitutions'
+    if (lookup_view in SUBSTITUTION_VIEWS and lookup_view not in ('substitution_prices', 'catalog_research')
+            and re.search(r'\b(?:why|evidence|basis)\b', message) and not PRICE.search(message)):
+        lookup_view = 'substitution_evidence'
+    if (not plan and lookup_view != 'catalog_research' and data['substitution_scope']
+            and state.get('discovery') and state.get('selected')):
+        if PRICE.search(message):
+            lookup_view = 'substitution_prices'
+        elif re.search(r'\b(?:why|evidence|difference)\b', message):
+            lookup_view = 'substitution_evidence'
+        elif re.search(r'\b(?:this|that|it|these|those|one|out)\b', message) and re.search(
+            r'\b(?:like|similar|same|other|else|instead|replace|stock|have)\b', message,
+        ):
+            lookup_view = 'substitution_stock' if STOCK_LOOKUP.search(message) else 'substitutions'
+    substitution = None if rejected_scope else pharmacy_alternatives(
+        request, data, message, state, lookup_view in SUBSTITUTION_VIEWS or view == 'local_alternatives'
+        or (data['kind'] == 'demo' or data['substitution_scope']) and view == 'alternatives'
+        and not overview, lookup_view,
+    )
+    if substitution is not None:
+        response = substitution
+        used = view in SUBSTITUTION_VIEWS or view in ('local_alternatives', 'alternatives')
+    elif local_alternatives and not rejected_scope:
+        response = local_chat(request, data, 'local_alternatives')
+        used = view == 'local_alternatives'
+    elif data['kind'] == 'demo':
+        preserved = {key: state[key] for key in ('selected', 'local_substitution', 'options', 'recap') if key in state}
+        social = social_reply(message)
+        used = bool(social and plan and plan['action'] == 'dialogue')
+        response = Response({'answer': plan['answer'] if used else social or SUBSTITUTION_SCOPE,
+                             'conversation': seal(request, data['kind'], **preserved)})
+    elif view == 'out_of_scope' and not rejected_scope and not (local_tools or needs_catalog or comparison_scope or requested):
+        response = Response({'answer': SUBSTITUTION_SCOPE})
+        used = True
+    elif stocked_comparisons and not rejected_scope:
+        response = overview_response(data, ['stocked_comparisons'], filters, request)
+        used = view == 'stocked_comparisons'
+    elif stock_answer is not None:
+        preserved = {key: state[key] for key in ('selected', 'alternative', 'focused', 'options', 'cheaper',
+                                                  'local_substitution', 'discovery') if key in state}
+        stock_context = {}
+        if data['substitution_scope']:
+            packages = [product for group in named_products(CatalogProduct.objects.filter(kind=data['kind']), message)
+                        for product in group]
+            strength = re.search(STRENGTH, message)
+            if strength:
+                match = re.sub(r'\s+', '', strength[0])
+                packages = [product for product in packages if re.sub(r'\s+', '', product.strength.casefold()) == match]
+            if len(packages) == 1:
+                key = packages[0].key
+                stock_data = catalog_data(packages[0], 'details', request.user.pharmacy_id)
+                if stock_data['product']['inventory']['status'] == 'not_carried':
+                    stock_answer = f"{packages[0].name} is confirmed not carried at your pharmacy."
+                if preserved.get('selected') != key:
+                    preserved = {'selected': key, 'focused': key}
+                stock_context = {'selected_key': key, 'context': {'selected_key': key},
+                                 'action': 'details', 'result': stock_data}
+        response = Response({'engine': 'catalog', 'answer': stock_answer, 'tools': ['inventory'], **stock_context,
+                             'conversation': seal(request, data['kind'], recap=stock_answer[:1300], **preserved)})
+        used = view == 'medicine availability'
+    elif data['substitution_scope'] and (rejected_scope or view == 'out_of_scope' or
+            plan and plan.get('tool') == 'inventory'):
+        response = Response({'answer': SUBSTITUTION_SCOPE})
+    elif ranking and not rejected_scope:
         answer, rows = execute_ranking(request, ranking, message)
         response = Response({'engine': 'catalog', 'answer': answer, 'tools': ['ranking'],
                              'ranking': {'view': ranking, 'rows': rows},
@@ -547,6 +1068,8 @@ def assistant_chat(request):
     elif plan and not rejected_scope and not local_tools and not needs_catalog and plan['action'] == 'dialogue':
         preserved = {key: state[key] for key in (
             'selected', 'alternative', 'focused', 'operations', 'choices', 'pending', 'options', 'cheaper', 'recap', 'overview',
+            'local_substitution', 'discovery',
+            'pending_packages',
         ) if key in state}
         response = Response({'answer': plan['answer'],
                              'conversation': seal(request, data['kind'], dialogue=plan['answer'][:240], **preserved)})
@@ -578,7 +1101,10 @@ def assistant_chat(request):
         response.data['engine'] = 'gemini' if used else 'catalog'
         response.data['model'] = plan['model'] if used else None
         response.data['provider_trace'] = request.provider_trace
-        response.data['provider_reason'] = ('ranking_plan_corrected' if ranking and not rejected_scope and plan and not used
+        if data['grounded_tools']:
+            response.data['tool_trace'] = getattr(request, 'reasoning_trace', [])
+        response.data['provider_reason'] = ('ranking_plan_corrected' if ranking and stock_answer is None and not rejected_scope and plan and not used
+                                           else 'inventory_scope_corrected' if (stock_answer is not None or stocked_comparisons) and plan and not used
                                            else 'operation_plan_corrected' if required_tool and not rejected_scope and plan and not used
                                            else request.provider_reason if not plan or used else 'server_safety_or_no_result')
         provider_logger.info('turn=%s outcome=%s reason=%s', request.provider_trace,
@@ -587,6 +1113,8 @@ def assistant_chat(request):
             response.data['answer'] = ('I can help with catalog medicines and authorized pharmacy records.'
                                        if plan else 'Gemini is unavailable for this turn. I can still look up catalog '
                                        'medicines and authorized pharmacy records.')
+            if data['grounded_tools'] and request.provider_reason in ('tool_plan_invalid', 'tool_budget_exhausted'):
+                response.data['answer'] = 'I couldn’t complete a valid database lookup for that request. Please give the exact package or the information you want checked.'
     return response
 
 
@@ -619,13 +1147,17 @@ def local_chat(request, data, catalog_intent=None):
         return Response({'engine': 'catalog', 'answer': reference['summary'], 'reference': reference})
     if re.search(r'\b(?:another|other|all|every|different) pharmac(?:y|ies)\b|\bpharmacy\s+(?:id\s*)?#?\d+\b', message):
         return Response({'engine': 'catalog', 'answer': 'I can only retrieve records for your signed-in pharmacy.'})
-    overview, filters = overview_request(message, data.get('selected_key'))
+    if catalog_intent == 'local_alternatives':
+        signals = ['local_alternatives']
+    else:
+        signals = []
+    overview, filters = overview_request(message, data.get('selected_key')) if not signals else ([], {})
     if overview:
         return overview_response(data, overview, filters, request)
-    operational = operation_response(request, data, message, conversation) if not PRICE.search(message) else None
+    operational = operation_response(request, data, message, conversation) if not signals and not PRICE.search(message) else None
     if operational is not None:
         return operational
-    signals = [intent for intent, pattern in PATTERNS if re.search(pattern, message)]
+    signals = signals or [intent for intent, pattern in PATTERNS if re.search(pattern, message)]
     if catalog_intent in ('alternatives', 'compare', 'cheaper', 'available', 'details', 'uses', 'warnings', 'ingredients'):
         if not data.get('referenced_option') and (catalog_intent == 'alternatives' or not signals):
             signals = [catalog_intent]
@@ -730,6 +1262,8 @@ def local_chat(request, data, catalog_intent=None):
         action = 'compare'
     elif signals[0] in ('price_reason', 'savings', 'cheaper'):
         action = 'cheaper'
+    elif signals[0] == 'local_alternatives':
+        action = 'available'
     elif signals[0] in ('available', 'alternatives'):
         action = signals[0]
     else:
@@ -766,7 +1300,7 @@ def local_chat(request, data, catalog_intent=None):
     ):
         answer = reference['summary'] + ' Product-specific clinical information remains incomplete in PharmaLink.'
     prior_options = conversation.get('options', []) if conversation.get('selected') == anchor else []
-    option_keys = [row['product']['key'] for row in options[:10]] if action in ('alternatives', 'cheaper') and options else prior_options
+    option_keys = [row['product']['key'] for row in options[:10]] if action in ('alternatives', 'cheaper', 'available') else prior_options
     return Response({
         'answer': answer,
         'engine': plan['engine'], 'model': plan.get('model'), 'action': focus,

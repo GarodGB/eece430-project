@@ -4,6 +4,8 @@ import { assistantIntent, prompts, resultMessage } from '../api/assistant'
 const actionStyle = 'rounded-lg border border-teal-600 px-3 py-2 text-xs font-bold text-teal-700 hover:bg-teal-50 disabled:opacity-50'
 const unknown = 'Unknown'
 const toolLabels = {
+  search_products: 'Product search', inspect_product: 'Package and pharmacy stock',
+  find_alternatives: 'Documented alternatives', compare_packages: 'Package comparison',
   inventory: 'Inventory and reservations', expiry: 'Expiry', forecasts: 'Stock forecasts',
   sales: 'Point-of-sale records', purchase_orders: 'Purchase orders', suppliers: 'Suppliers', insurance: 'Daman claims',
   ranking: 'Ranked pharmacy or catalog records',
@@ -61,7 +63,8 @@ function ProductCard({ product, focus }) {
         </>}
         <p>{product.form || 'Unknown form'} · {product.pack_quantity ? `${product.pack_quantity} ${product.pack_unit}` : product.presentation || 'Pack size unknown'}</p>
         <p>{demo ? 'Synthetic pack price' : 'Published pack price'} · {product.price ? `${product.currency} ${product.price}` : unknown}</p>
-        {demo ? <p>Simulated sellable quantity · {product.simulated_available ?? unknown}</p> : <p>
+        {product.inventory?.status === 'not_carried' ? <p>Confirmed not carried at your pharmacy</p> :
+          demo && !product.inventory_linked ? <p>Simulated sellable quantity · {product.simulated_available ?? unknown}</p> : <p>
           {product.inventory_linked
             ? (product.available_to_sell > 0 ? 'In stock at your pharmacy' : 'No sellable stock at your pharmacy')
             : 'Inventory record not linked. Stock availability is unknown.'}
@@ -102,12 +105,53 @@ function Comparison({ result }) {
   </div>
 }
 
+const candidateCategories = {
+  verified: 'Pharmacist-approved substitution',
+  unverified: 'Potential alternative — pharmacist review required',
+  regulator_lead: 'Regulator-listed lead — formulation and interchangeability unverified',
+  packaging: 'Same medicine, different packaging',
+  demo: 'Fictional demonstration',
+}
+
+function CompactSubstitutions({ result }) {
+  return <div className="space-y-2">
+    {result.results.map(row => {
+      const p = row.product
+      const inventory = p.inventory
+      const stock = inventory.status === 'unknown' ? 'Inventory availability unknown' :
+        inventory.status === 'not_carried' ? 'Confirmed not carried' :
+          inventory.sellable_quantity ? `In stock · ${inventory.sellable_quantity} sellable packs` : 'Out of stock'
+      return <article key={p.key} className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
+        <div className="flex flex-wrap justify-between gap-1">
+          <strong>{p.name} {p.strength} · {p.pack_quantity} {p.pack_unit}</strong>
+          <strong>{stock}</strong>
+        </div>
+        <p>{candidateCategories[row.category]}</p>
+        <p>{[ingredientNames(p), p.form, p.route, p.release || 'Release type unknown'].filter(Boolean).join(' · ')}</p>
+        {inventory.pos_price && <p>Pharmacy POS price {inventory.pos_currency} {inventory.pos_price} per inventory unit</p>}
+        {p.price && <p>Published catalog price {p.currency} {p.price} per pack</p>}
+        <details className="mt-1">
+          <summary className="cursor-pointer font-semibold">Evidence and price comparison</summary>
+          {p.manufacturer && <p>{p.manufacturer}</p>}
+          <Comparison result={row} />
+          <Evidence url={p.source_url} date={p.verified_on}>Catalog source</Evidence>
+          <Evidence url={p.price_source} date={p.price_date}>Price publication</Evidence>
+        </details>
+      </article>
+    })}
+  </div>
+}
+
 function Answer({ action, result }) {
-  const groups = action === 'alternatives' ? [
-    ['Pharmacist-approved substitutions', result.results.filter(row => row.verification === 'verified')],
-    ['Potentially comparable products — review required', result.results.filter(row => row.verification === 'unverified')],
-    ['Synthetic demo comparisons', result.results.filter(row => row.verification === 'demo')],
-  ] : [[null, result.results || []]]
+  if (['substitutions', 'inventory_substitutions', 'catalog_research'].includes(action)) {
+    return <CompactSubstitutions result={result} />
+  }
+  const results = result.results || []
+  const groups = ['alternatives', 'available'].includes(action) ? [
+    ['Pharmacist-approved substitutions', results.filter(row => row.verification === 'verified')],
+    ['Potentially comparable products — review required', results.filter(row => row.verification === 'unverified')],
+    ['Synthetic demo comparisons', results.filter(row => row.verification === 'demo')],
+  ] : [[null, results]]
   return <div className="space-y-3">
     <ProductCard product={result.product} focus={action === 'alternatives' ? 'candidate' : action} />
     {result.candidate && <>
@@ -146,7 +190,7 @@ function Overview({ overview, busy, inspect, changePage }) {
       <article key={`${product.key}:${candidate?.key || ''}`} className="space-y-1 rounded-lg border bg-white p-3 text-sm">
         <h3 className="font-semibold">{product.name} {product.strength}</h3>
         <p>{product.form} · {product.pack_quantity ? `${product.pack_quantity} ${product.pack_unit}` : 'Pack size unknown'}</p>
-        {overview.mode === 'with_comparisons' && <p>{count} comparison candidates · {approved} pharmacist-approved
+        {['with_comparisons', 'stocked_comparisons'].includes(overview.mode) && <p>{count} comparison candidates · {approved} pharmacist-approved
           {product.kind === 'sourced' && ` · ${count - approved} unverified`}</p>}
         {overview.mode === 'without_comparisons' && <p>{missing.length
           ? `Missing evidence: ${missing.map(field => field.replaceAll('_', ' ')).join(', ')}.`
@@ -170,6 +214,7 @@ function Overview({ overview, busy, inspect, changePage }) {
 
 export default function AIAssistant({ api }) {
   const [kind, setKind] = useState('sourced')
+  const [catalogMode, setCatalogMode] = useState('stocked')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState(null)
@@ -241,7 +286,8 @@ export default function AIAssistant({ api }) {
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       try {
-        const result = await api.catalog(kind, query, page, controller.signal)
+        const result = await api.catalog(kind, query, page, controller.signal,
+          query.trim() && catalogMode === 'stocked' ? 'all' : catalogMode)
         if (!controller.signal.aborted) {
           setSearch(result)
           setSearchError('')
@@ -254,7 +300,7 @@ export default function AIAssistant({ api }) {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [api, kind, query, page])
+  }, [api, kind, query, page, catalogMode])
 
   useEffect(() => () => active.current?.abort(), [])
   useEffect(() => {
@@ -349,7 +395,7 @@ export default function AIAssistant({ api }) {
     setPendingAction(null)
     if (pendingQuestion) {
       setPendingQuestion('')
-      void askChat(pendingQuestion, { selected_key: product.key })
+      void askChat(pendingQuestion, { selected_key: product.key, conversation: chatContext.conversation })
     } else {
       void ask(pendingAction || 'details', `Selected ${product.name}`, product)
     }
@@ -357,7 +403,10 @@ export default function AIAssistant({ api }) {
 
   function send(event) {
     event.preventDefault()
-    const text = input.trim()
+    submitMessage(input.trim())
+  }
+
+  function submitMessage(text) {
     if (!text || busy || !ready || restoring) return
     setInput('')
     setMessages(previous => [...previous, { text, user: true }])
@@ -372,13 +421,15 @@ export default function AIAssistant({ api }) {
     setBusy(true)
     try {
       const reply = await api.assistantChat(text, kind, {
-        ...context, ...(record.current?.id && { conversation_id: record.current.id }),
+        ...context, substitution_scope: true, grounded_tools: true,
+        ...(record.current?.id && { conversation_id: record.current.id }),
       }, controller.signal)
       if (controller.signal.aborted) return
       if (reply.context || reply.conversation) {
         setChatContext(previous => ({ ...(reply.context || previous), conversation: reply.conversation }))
       }
       if (reply.result?.product && reply.result.product.key === reply.selected_key) setSelected(reply.result.product)
+      if (reply.context?.selected_key === '' && reply.choices) setSelected(null)
       setPicking(Boolean(reply.pick_comparison))
       if (reply.choices) setPendingQuestion(text)
       const message = {
@@ -410,21 +461,39 @@ export default function AIAssistant({ api }) {
     </header>
     <div className="grid gap-4 lg:grid-cols-[minmax(245px,300px)_minmax(0,1fr)]">
       <aside className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+        <h2 className="font-semibold">Find medicine alternatives</h2>
         <label className="block text-sm font-semibold" htmlFor="assistant-catalog-kind">Catalog</label>
         <select id="assistant-catalog-kind" value={kind} disabled={!ready || restoring} onChange={event => reset(event.target.value)}
           className="w-full rounded-lg border border-slate-300 p-2 text-sm">
           <option value="sourced">Sourced medicines</option>
           <option value="demo">Synthetic demonstration</option>
         </select>
+        <label className="block text-sm font-semibold" htmlFor="assistant-catalog-mode">Browse</label>
+        <select id="assistant-catalog-mode" value={catalogMode}
+          onChange={event => { setCatalogMode(event.target.value); setPage(1); setSearch(null) }}
+          className="w-full rounded-lg border border-slate-300 p-2 text-sm">
+          <option value="stocked">Medicines with stocked alternatives</option>
+          <option value="documented">Medicines with documented alternatives</option>
+          <option value="all">All catalog medicines</option>
+          <option value="inventory">Linked pharmacy inventory</option>
+        </select>
         {kind === 'demo' && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
           Fictional medicines, prices, and stock for the university demonstration.
         </p>}
+        {kind === 'demo' && <button type="button" className={actionStyle} disabled={busy || !ready || restoring}
+          onClick={() => submitMessage('What do we have instead of Demo ADOL?')}>
+          Find alternatives to Demo ADOL
+        </button>}
         <label className="block text-sm font-semibold" htmlFor="assistant-search">{picking ? 'Find a second package' : 'Find a medicine'}</label>
         <input id="assistant-search" value={query} maxLength={120} onChange={event => changeSearch(event.target.value)}
           placeholder="Product, ingredient, or strength" className="w-full rounded-lg border border-slate-300 p-2 text-sm" />
         {searchError ? <p role="alert" className="text-sm text-rose-700">{searchError}</p> :
           !search ? <p role="status" className="text-sm text-slate-600">Searching…</p> :
-          search.results.length === 0 ? <p className="text-sm text-slate-600">No matching products.</p> :
+          search.results.length === 0 ? <p className="text-sm text-slate-600">{
+            catalogMode === 'stocked' && !query
+              ? 'No medicines have confirmed stocked alternatives. Search for a requested medicine or browse documented alternatives.'
+              : 'No matching products.'
+          }</p> :
           <ul className="max-h-[400px] divide-y divide-slate-100 overflow-y-auto">
             {search.results.map(product => <li key={product.key}>
               <button type="button" disabled={busy || (picking && selected?.key === product.key)}
@@ -433,6 +502,9 @@ export default function AIAssistant({ api }) {
                 className="w-full rounded-lg p-2 text-left text-sm hover:bg-teal-50 aria-pressed:bg-teal-50 disabled:opacity-50">
                 <span className="block font-semibold">{product.name} {product.strength}</span>
                 <span className="text-xs text-slate-600">{product.form}{product.pack_quantity ? ` · ${product.pack_quantity} ${product.pack_unit}` : ''}</span>
+                <span className="block text-xs text-slate-600">{product.inventory?.status === 'in_stock'
+                  ? `${product.inventory.sellable_quantity} sellable` : product.inventory?.status === 'out_of_stock'
+                    ? 'Out of stock' : product.inventory?.status === 'not_carried' ? 'Not carried' : 'Inventory availability unknown'}</span>
               </button>
             </li>)}
           </ul>}

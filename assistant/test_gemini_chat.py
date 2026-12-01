@@ -67,6 +67,73 @@ class GeminiChatTests(APITestCase):
         self.assertIn('unavailable', result['answer'])
         self.assertNotIn('evidence', result['answer'])
 
+    @patch('assistant.primary.request_turn',
+           return_value='{"action":"lookup","reply":"","tool":"inventory","view":"summary"}')
+    def test_named_inventory_questions_cannot_return_pharmacy_totals(self, provider):
+        self.primary.stop()
+        product = Medicine.objects.create(name='Demo Amoxicillin 500mg', price='6', cost='3', barcode='111')
+        Stock.objects.create(pharmacy=self.staff.pharmacy, medicine=product, expiry_date=date.today(), quantity=50)
+        other = Pharmacy.objects.create(name='Other pharmacy', phone='999')
+        Stock.objects.create(pharmacy=other, medicine=product, expiry_date=date.today(), quantity=999)
+        build_alternatives(prepared=prepare([row('test-adol', '9.99', name='ADOL')]), apply=True)
+        result = self.send('do i have Demo Amoxicillin 500 mg in my inventory?', 'lb-talusin').data
+        self.assertIn('Demo Amoxicillin 500mg: 50 units available to sell', result['answer'])
+        self.assertNotIn('999', result['answer'])
+        self.assertEqual(result['provider_reason'], 'inventory_scope_corrected')
+        result = self.send('do i have adol in my inventory?', 'lb-talusin').data
+        self.assertIn('Stock availability for ADOL is unknown', result['answer'])
+        self.assertNotIn('distinct medicine records', result['answer'])
+
+    @patch('assistant.primary.request_turn',
+           return_value='{"action":"lookup","reply":"","tool":"catalog","view":"alternatives"}')
+    def test_my_medicines_with_substitutes_filters_originals_by_sellable_stock(self, provider):
+        self.primary.stop()
+        medicine = Medicine.objects.create(name='Linked', price='1', cost='1', barcode='111')
+        build_alternatives(prepared=prepare([
+            row('lb-talusin', '683439.90', name='TALUSIN', inventory_barcode='111'),
+        ]), apply=True)
+        other = Pharmacy.objects.create(name='Other pharmacy', phone='999')
+        Stock.objects.create(pharmacy=other, medicine=medicine, expiry_date=date.today(), quantity=30)
+        prompt = 'what do i have medicines that have substitutes?'
+        result = self.send(prompt, 'lb-prostafine').data
+        self.assertEqual(result['overview']['mode'], 'stocked_comparisons')
+        self.assertEqual(result['overview']['entries'], [])
+        Stock.objects.create(pharmacy=self.staff.pharmacy, medicine=medicine, expiry_date=date.today(), quantity=2)
+        result = self.send(prompt, 'lb-prostafine').data
+        entry, = result['overview']['entries']
+        self.assertEqual(entry['product']['name'], 'TALUSIN')
+        self.assertEqual(entry['product']['available_to_sell'], 2)
+        self.assertEqual(entry['approved_count'], 0)
+
+    @patch('assistant.primary.request_turn',
+           return_value='{"action":"lookup","reply":"","tool":"catalog","view":"local_alternatives"}')
+    def test_local_alternatives_reports_requested_stock_and_names_sellable_candidates(self, provider):
+        self.primary.stop()
+        sku = Medicine.objects.create(name='Talusin inventory', price='9', cost='3', barcode='111')
+        build_alternatives(prepared=prepare([
+            row('lb-talusin', '683439.90', name='TALUSIN', inventory_barcode='111'),
+        ]), apply=True)
+        other = Pharmacy.objects.create(name='Other pharmacy', phone='999')
+        Stock.objects.create(pharmacy=other, medicine=sku, expiry_date=date.today(), quantity=30)
+        prompt = 'What can I offer here instead of Prostafine?'
+        result = self.send(prompt).data
+        self.assertIn('no verified inventory link', result['answer'])
+        self.assertIn('no documented candidates with confirmed available stock', result['answer'])
+        self.assertEqual(result['result']['results'], [])
+        Stock.objects.create(pharmacy=self.staff.pharmacy, medicine=sku, expiry_date=date.today(), quantity=4)
+        Stock.objects.create(pharmacy=self.staff.pharmacy, medicine=sku,
+                             expiry_date=date.today() - timedelta(days=1), quantity=100)
+        result = self.send(prompt).data
+        self.assertIn('TALUSIN', result['answer'])
+        self.assertIn('4 available', result['answer'])
+        self.assertIn('Unverified comparison candidate', result['answer'])
+        self.assertEqual(result['engine'], 'gemini')
+        self.assertEqual(result['result']['results'][0]['product']['available_to_sell'], 4)
+        provider.side_effect = TimeoutError
+        fallback = self.send('Any alternatives on our shelves for Prostafine?').data
+        self.assertIn('4 available', fallback['answer'])
+        self.assertEqual(fallback['provider_reason'], 'provider_timeout')
+
     def send(self, message, selected='', **context):
         return self.client.post('/api/assistant/chat/', {
             'message': message, 'selected_key': selected, **context,
@@ -281,11 +348,13 @@ class GeminiChatTests(APITestCase):
         self.assertEqual(Decimal(response.data['result']['results'][0]['comparison']['difference']), Decimal('78070.85'))
         self.assertEqual(response.data['result']['results'][0]['verification'], 'unverified')
 
-    @patch('assistant.gemini.request_plan', side_effect=TimeoutError('private provider exception text'))
+    @patch('assistant.primary.request_turn', side_effect=TimeoutError('private provider exception text'))
     def test_provider_failure_falls_back_without_exposing_details(self, provider):
-        with self.assertLogs('assistant.gemini', level='WARNING') as logs:
+        self.primary.stop()
+        with self.assertLogs('assistant.provider', level='INFO') as logs:
             response = self.send('Is Talusin in stock?')
-        self.assertIn('no confirmed inventory link', response.data['answer'])
+        self.assertIn('Stock availability for TALUSIN is unknown', response.data['answer'])
+        self.assertEqual(response.data['provider_reason'], 'provider_timeout')
         self.assertNotIn('private provider exception text', str(logs.output))
         self.assertEqual(response.data['engine'], 'catalog')
         self.assertEqual(provider.call_count, 1)
