@@ -55,3 +55,11 @@ Apply the Django migrations, then run `python manage.py sync_inventory_candidate
 For an isolated development database with **Demo Pharmacy Beirut**, preview `python manage.py seed_substitution_demo` and apply it with `--apply` to create the fictional Demo ADOL example. Run the inventory candidate sync afterward. The wider fictional product families require their existing linked demo inventory.
 
 With a local Gemini key configured on the Django service, sign in to Demo Pharmacy Beirut and select **Synthetic demonstration**. Ask “Is Demo ADOL available right now, and what documented alternative could I pull from our shelves?” Then ask “What evidence supports that option?” The expected candidate is Demo Alternative A. Its initial demo fixture contains five sellable packs at USD 1.00 each. The assistant reads the current values at request time.
+
+## One-command demo setup
+
+`python manage.py setup_assistant_demo` imports the reviewed catalog (`demo.json`, `lebanon.json`, `dailymed.json`), creates the Demo ADOL scenario, builds the documented comparisons, gives the synthetic demo families fictional SKUs with stock at Demo Pharmacy Beirut and Demo Pharmacy Achrafieh (different stock at each, so answers differ per pharmacy), and syncs the inventory candidates. It keeps existing records and is safe to run again. Sourced products are never linked to inventory by this command. Docker runs it after `seed_data` when `SEED_DEMO_DATA=true`.
+
+## Local planner (when Gemini can't plan)
+
+When Gemini has no key, is rate limited, fails, or returns an invalid plan, `local_planner.py` chooses the same read-only tools (`find_alternatives`, `inspect_product`, `compare_packages`) and runs them through the same `Retrieval` validator, so stock, prices and evidence still come only from Django. It resolves medicines by exact name, brand word (asks which package when a brand has several) and close spelling (and says how it read the typo). It understands follow-ups such as "which one is cheaper?", "is the second one approved?" or "what about the 250 mg one?" from the signed conversation, keeps out-of-scope, unknown-medicine and wrong-catalog answers distinct, and never presents a fallback as a Gemini answer. Every answer starts with one plain sentence; the detailed summary follows.

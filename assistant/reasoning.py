@@ -6,6 +6,7 @@ from difflib import SequenceMatcher
 from time import monotonic
 from uuid import uuid4
 
+from django.db import connection
 from django.db.models import Q
 
 from .conversations import redact_text
@@ -156,10 +157,16 @@ class Retrieval:
         if any(strength(args[field]) not in strength(self.message)
                for field in ('strength', 'form', 'route', 'release') if field in args):
             return {'error': 'search_filters_require_user_confirmation'}
-        rows = list(self.products.filter(
-            Q(name__icontains=query) | Q(generic_name__iexact=query) | Q(key__iexact=query)
-            | Q(ingredients__contains=[{'name': query.casefold()}]),
-        ).order_by('name', 'key')[:30])
+        match = Q(name__icontains=query) | Q(generic_name__iexact=query) | Q(key__iexact=query)
+        if connection.vendor == 'postgresql':
+            match |= Q(ingredients__contains=[{'name': query.casefold()}])
+        rows = list(self.products.filter(match).order_by('name', 'key')[:30])
+        if connection.vendor != 'postgresql':
+            # SQLite has no JSON containment lookup: compare ingredient names in Python instead.
+            known = {p.pk for p in rows}
+            rows += [p for p in self.products.exclude(pk__in=known).order_by('name', 'key')
+                     if any(str(i.get('name', '')).casefold() == query.casefold() for i in p.ingredients or [])
+                     ][:30 - len(rows)]
         exact = [p for p in rows if query.casefold() in (p.key.casefold(), p.name.casefold())]
         rows = exact or rows
         fuzzy = query.casefold() not in self.message

@@ -73,8 +73,13 @@ class GroundedReasoningTests(APITestCase):
         ])
         self.assertEqual(data['engine'], 'catalog')
         self.assertEqual(data['provider_reason'], 'tool_plan_invalid')
-        self.assertEqual([item['status'] for item in data['tool_trace']],
-                         ['search_filters_require_user_confirmation', 'unknown_tool'])
+        statuses = [item['status'] for item in data['tool_trace']]
+        self.assertEqual(statuses[:2], ['search_filters_require_user_confirmation', 'unknown_tool'])
+        # The rejected plan authorizes nothing; the local planner then reads the exact named package.
+        self.assertEqual(data['tool_trace'][2:], [{'tool': 'local_planner', 'status': 'exact'},
+                                                  {'tool': 'find_alternatives', 'status': 'ok'}])
+        self.assertEqual(data['result']['product']['key'], 'fixture')
+        self.assertIsNone(data['model'])
         self.assertEqual(CatalogProduct.objects.count(), 1)
 
     def test_fuzzy_identity_and_provider_rate_limit_keep_results_labeled(self):

@@ -15,6 +15,7 @@ from inventory.models import Stock
 from .gemini import presentation, select_tools, small_talk
 from .conversations import redact_text, refreshed_context, scoped
 from .language import REPHRASE, brand_suggestions, normalize, social_reply
+from .local_planner import plan_locally
 from .models import CatalogProduct
 from .operations import OWNER_TOOLS, TOOL_VIEWS, operation_request, retrieve_operation
 from .primary import logger as provider_logger, primary_turn
@@ -492,6 +493,12 @@ def comparison_text(intent, data, style):
 
 
 SUBSTITUTION_SCOPE = 'I can help you find medicine alternatives available in your pharmacy.'
+OUT_OF_SCOPE = ('That is outside what I can help with. I focus on medicines: finding alternatives, '
+                'checking your stock and prices, and the evidence behind each option.')
+UNKNOWN_MEDICINE = ('I couldn’t find that medicine in this catalog. Check the spelling or strength, '
+                    'or search for it on the left.')
+LOCAL_PLANNER_REASONS = {'missing_key', 'application_rate_limit', 'provider_rate_limit', 'provider_timeout',
+                         'provider_error', 'tool_plan_invalid', 'tool_budget_exhausted'}
 SUBSTITUTION_REQUEST = re.compile(r'\b(?:substitut\w*|alternatives?|replace|instead|similar|same ingredient|anything else|what can i offer)\b')
 SUBSTITUTION_FOLLOWUP = re.compile(r'\b(?:how many|available|in stock|what can i offer)\b')
 SUBSTITUTION_VIEWS = {'substitutions', 'substitution_prices', 'substitution_stock',
@@ -721,6 +728,53 @@ def substitution_summary(result, view, style='direct'):
     return f'{count}\n\n{label}: {stock}.' if style == 'context' else f'{label}: {stock}. {count}'
 
 
+def money_text(inventory):
+    if not inventory.get('pos_price'):
+        return ''
+    return f"{inventory.get('pos_currency') or ''} {inventory['pos_price']}".strip()
+
+
+def lead_sentence(result, view):
+    """One plain sentence that answers the question first; the detailed summary follows it."""
+    product = result['product']
+    rows = [row for row in result.get('results', []) if row['category'] != 'packaging']
+    quantity = product.get('available_to_sell')
+    have = (f"{product['name']} has {quantity} sellable packs" if quantity else
+            f"{product['name']} has no sellable stock" if quantity == 0 else
+            f"{product['name']}'s stock is unknown (it is not linked to an inventory item)")
+    stocked = sorted((row for row in rows if row['product']['available_to_sell']),
+                     key=lambda row: (row['verification'] != 'verified', -row['product']['available_to_sell']))
+    approved = [row for row in rows if row['verification'] == 'verified']
+    if view == 'substitution_prices':
+        priced = [row for row in stocked if row['product']['inventory'].get('pos_price')
+                  and row['product']['inventory'].get('pos_currency') == product['inventory'].get('pos_currency')]
+        if not priced:
+            return 'None of the in-stock alternatives has a comparable price in your pharmacy.'
+        cheapest = min(priced, key=lambda row: Decimal(row['product']['inventory']['pos_price']))
+        sentence = (f"{cheapest['product']['name']} is the cheapest in-stock option at "
+                    f"{money_text(cheapest['product']['inventory'])}")
+        if product['inventory'].get('pos_price'):
+            sentence += f", compared with {money_text(product['inventory'])} for {product['name']}"
+        return sentence + '.'
+    if view == 'substitution_approval':
+        if approved:
+            return f"{len(approved)} of these options has a recorded pharmacist approval."
+        return 'No. None of these options has a recorded pharmacist approval, so a pharmacist must review it first.'
+    if view == 'substitution_evidence':
+        return (f"They were identified because their documented details match {product['name']}. "
+                'A match is not a clinical approval.')
+    if not rows:
+        return f"{have}, and I found no documented alternative for it."
+    if not stocked:
+        return f"{have}. I found {len(rows)} documented alternatives, but none has sellable stock in your pharmacy."
+    listed = ', '.join(
+        f"{row['product']['name']} ({row['product']['available_to_sell']} packs"
+        + (f", {money_text(row['product']['inventory'])}" if money_text(row['product']['inventory']) else '') + ')'
+        for row in stocked[:3])
+    review = (' None has a recorded pharmacist approval, so review before substituting.' if not approved else '')
+    return f"{have}. In stock now: {listed}.{review}"
+
+
 def answer_text(intent, data, style):
     product = data['product']
     if intent in COMPARATIVE:
@@ -814,14 +868,18 @@ def grounded_response(request, data, turn, state):
     payload = {'engine': 'gemini' if turn['model'] else 'catalog', 'model': turn['model'],
                'provider_reason': request.provider_reason, 'provider_trace': request.provider_trace,
                'tool_trace': turn['trace']}
+    notice = turn.get('notice', '')
+    if outcome == 'answer_text':
+        payload['answer'] = turn['answer']
+        return Response(payload)
     if outcome in ('scope', 'greeting'):
-        payload['answer'] = SUBSTITUTION_SCOPE if outcome == 'scope' else 'Hello. How can I help with medicine alternatives?'
+        payload['answer'] = OUT_OF_SCOPE if outcome == 'scope' else 'Hello. How can I help with medicine alternatives?'
         return Response(payload)
     if outcome in ('identity', 'clarify'):
         choices = items[0][2]['choices']
         payload.update(
-            answer=('Which exact medicine or strength did you mean?' if choices else
-                    'No documented package matched that identity. Check the name, strength or catalog identifier.'),
+            answer=' '.join(filter(None, [notice, 'Which exact medicine or strength did you mean?' if choices else
+                                          UNKNOWN_MEDICINE])),
             **({'choices': choices, 'context': {'selected_key': ''}} if choices else {}),
             conversation=seal(request, data['kind'], pending_packages=[row['key'] for row in choices], discovery=True),
         )
@@ -834,10 +892,17 @@ def grounded_response(request, data, turn, state):
                       'approval': 'substitution_approval'}.get(focus)
             action = 'inventory_substitutions' if args['scope'] == 'inventory' else 'catalog_research'
             answer = substitution_summary(result, intent if action == 'inventory_substitutions' else action)
+            if action == 'inventory_substitutions':
+                answer = lead_sentence(result, intent) + '\n\n' + answer
         elif name == 'compare_packages':
             action = 'compare'
             answer = comparison_text({'price': 'compare', 'approval': 'substitution', 'evidence': 'compare'}[focus],
                                      result, 'direct')
+            if focus == 'approval' and result.get('candidate'):
+                approved = result.get('verification') == 'verified'
+                answer = (f"{'Yes' if approved else 'No'}. {result['candidate']['name']} "
+                          f"{'has' if approved else 'has no'} recorded pharmacist approval as a substitute for "
+                          f"{result['product']['name']}.\n\n" + answer)
         else:
             action = 'available' if focus == 'stock' else focus
             if focus == 'stock':
@@ -866,7 +931,9 @@ def grounded_response(request, data, turn, state):
     if not options and result.get('candidate'):
         options = [result['candidate']['key']]
     answer = '\n\n'.join(dict.fromkeys(item[3] for item in rendered))
-    if not turn['model']:
+    if notice:
+        answer = f'{notice}\n\n{answer}'
+    if not turn['model'] and not turn.get('local'):
         answer = 'The lookup ended before Gemini could finish. Here are the facts Django verified.\n\n' + answer
     payload.update(answer=answer, action=action, result=result, selected_key=selected,
                    tools=list(dict.fromkeys(item[0] for item in rendered)),
@@ -930,6 +997,12 @@ def assistant_chat(request):
                 explicit = [p for p in explicit if re.sub(r'\s+', '', p.strength.casefold()) == expected]
         context['explicit_packages'] = [p.key for p in explicit[:15]]
         turn = run_reasoning(request, data, context, permitted)
+        if not turn and getattr(request, 'provider_reason', None) in LOCAL_PLANNER_REASONS:
+            # Gemini could not plan this turn: choose the same validated tools locally.
+            turn = plan_locally(request, data, context)
+            if turn:
+                # Keep Gemini's rejected steps visible next to the local plan that answered.
+                turn['trace'] = getattr(request, 'reasoning_trace', []) + turn['trace']
         if turn:
             return grounded_response(request, data, turn, state)
         plan = None
