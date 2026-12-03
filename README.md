@@ -1,21 +1,81 @@
-# PharmaLink
+# PharmaLink | EECE430 Software Engineering Project
 
-PharmaLink is an EECE430 software engineering project for pharmacy operations. It includes pharmacy-scoped inventory, point of sale, medicine reservations, receipts, sales reports, stock prediction, reorder history, network Medicine Finder, Daman claim tracking, and a Gemini-assisted medicine comparison workspace. Django and Django REST Framework provide the API, PostgreSQL stores application data, and React/Vite provides the interface.
+PharmaLink helps pharmacies track stock, protect quantities held for customers, complete sales, and anticipate when to reorder. Owners and pharmacists work within their assigned pharmacy. The application combines a React/Vite interface, a Django REST Framework API, and PostgreSQL.
 
-## Run locally on Windows
+## Live Deployed Demo
 
-Install Docker Desktop with Docker Compose v2, and Node.js 22.13 or newer in the Node 22 series with npm. Git is needed only if cloning. Docker supplies Python and PostgreSQL 17.
+- [Open PharmaLink](https://pharmalink-course-demo.onrender.com/)
+- [Django Admin](https://pharmalink-course-demo.onrender.com/admin/) is reserved for authorized administrators.
 
-Clone from [GitHub](https://github.com/GarodGB/eece430-project) or extract the submission ZIP. Open PowerShell at the project root, where `docker-compose.yml` is located.
+The hosted demo runs on Render with Neon PostgreSQL. Open it directly in a browser. Docker, PostgreSQL, Node.js, and Python are only needed for the relevant local setup steps below. The free Render service may take a little longer to respond after inactivity.
+
+1. Open the hosted site and select **Log in**.
+2. Use **`demo_owner_01`** to explore owner workflows or **`demo_pharmacist_01`** to explore pharmacist workflows. The hosted password is supplied separately through the instructor submission.
+3. Browse Inventory, Reservations, Stock Prediction, and the Pharmacist Assistant. Use the owner account for reordering and weekly reports.
+4. Use the local setup for write demonstrations unless the team has designated shared demo records for them. Reserving, buying, releasing, receiving, and checking out change shared demo data.
+
+## Roles and permissions
+
+| Workflow | Pharmacist | Pharmacy owner |
+| --- | --- | --- |
+| Pharmacy inventory, medicine search, POS, receipts, and reservations | Yes | Yes |
+| Medicine Finder, Stock Prediction, low-stock alerts, and Assistant | Yes | Yes |
+| Daman claims and statement workflow | Yes | Yes |
+| Reorder supplier lookup, purchase-order history, order creation, marking sent, and receiving | No | Yes |
+| Weekly sales reports and pharmacy stock-sharing settings | No | Yes |
+
+**Only pharmacy owners can perform reordering operations.** Django enforces the owner role and pharmacy membership on the supplier, purchase-order, and receipt endpoints, including direct API requests. See [permission classes](accounts/permissions.py) and [reorder views](prediction/views.py).
+
+## Features and walkthrough
+
+| Feature | What to explore |
+| --- | --- |
+| Authentication and inventory | Sign in to the assigned pharmacy. Search medicines and review batches, expiry dates, physical quantities, reservations, and sellable stock. |
+| Point of Sale and receipts | Select sellable products, review prices and discounts, confirm prescriptions where required, and complete a sale. The receipt can be printed or saved as PDF. Cash and card record the payment type. Card selection does not process a payment. |
+| Reservations | Reserve an in-stock quantity for a customer. Ordinary checkout protects the held units. **Release** ends the hold and returns eligible stock to sellable availability. **Buy** sells the held quantity through POS, deducts physical inventory, updates sales history, and produces a receipt. The purchased reservation retains its receipt. |
+| Stock Prediction and low-stock alerts | Review the average daily sales rate over the prior 30 days, including days with no sales, and the estimated days of stock remaining. This is a historical rate calculation. Low-stock alerts flag quantities against reorder thresholds. |
+| Reordering and purchase-order history | As an owner, record an order for a supplier, mark it sent, then receive it. Marking sent records a status. Contact the supplier separately. New batches require at least 15 calendar days of remaining shelf life using the Beirut business date. The receiving form shows the earliest permitted expiry. |
+| Medicine Finder | Search pharmacies that share availability in the network. Owners manage their pharmacy's sharing setting. |
+| Reports and insurance | Owners can view weekly sales reports. Daman workflows record eligible claims, patient portions, and statement status within the application. |
+| Gemini Pharmacist Assistant | Select **Synthetic demonstration** and ask “Is Demo ADOL available right now, and what documented alternatives could I pull from our shelves?” The assistant shows documented potential alternatives, stock where confirmed, and review status. Fictional demo alternatives are demonstration data. Clinical substitution approval requires recorded pharmacist review. Sourced catalog data may have unknown local availability. |
+
+For a local end-to-end demonstration, reserve one unit, open **Buy**, complete checkout, and compare the receipt and inventory. Open **Stock Prediction** to review the resulting sales history. As an owner, review a sent order and compare expiry dates 14 and 15 days out. Use only designated demo records when performing these actions on the hosted site.
+
+## Run the source locally on Windows
+
+### Requirements
+
+- Docker Desktop with Linux containers and Docker Compose v2. The local containers supply Python 3.12 and PostgreSQL 17.
+- Node.js 22.13 or newer in the Node 22 series, with npm.
+- Git if cloning. A ZIP extraction requires no Git client.
+
+### Start PostgreSQL and Django
+
+Extract the ZIP and open PowerShell inside the **PharmaLink** folder, or clone the repository:
+
+```powershell
+git clone https://github.com/GarodGB/eece430-project.git
+Set-Location eece430-project
+```
+
+From the root containing `docker-compose.yml`:
 
 ```powershell
 Copy-Item .env.example .env
 notepad .env
+```
+
+Set your own local `POSTGRES_PASSWORD` and `DEMO_USER_PASSWORD`. Keep `POSTGRES_DB` and `POSTGRES_USER` at `pharmalink` for the default Compose health check. On a fresh local demo database, keep `SEED_DEMO_DATA=true` for the initial startup. Use `false` for an existing operational database and after successful demo initialization. The local password you choose is independent of the hosted demo password.
+
+```powershell
 docker compose up -d --build
+docker compose ps
 docker compose logs --tail 80 web
 ```
 
-In `.env`, replace both password placeholders with your own local values. Keep the default database name and user (`pharmalink`) for the standard Compose health check. On a **fresh local demo database**, leave `SEED_DEMO_DATA=true`. Startup applies migrations, initializes fictional demo users and records, and prepares the assistant catalog and its inventory candidates. After setup, set `SEED_DEMO_DATA=false` to disable demo setup on later starts. Use that setting before starting against an existing operational database.
+The entrypoint applies Django migrations automatically. Demo initialization creates fictional pharmacies, users, inventory, and assistant examples. Compose keeps database data in its named volume.
+
+### Start React
 
 In a second PowerShell window at the project root:
 
@@ -25,40 +85,31 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:5173**. Django serves the API on **http://127.0.0.1:8000** and PostgreSQL is exposed locally on **127.0.0.1:5433**. Use `demo_owner_01` or `demo_pharmacist_01` and the `DEMO_USER_PASSWORD` you chose. Owners can receive purchase orders and access owner-only reports and insurance views.
+Open [http://localhost:5173](http://localhost:5173). Django is at `http://127.0.0.1:8000` and PostgreSQL is bound to `127.0.0.1:5433`. Sign in as `demo_owner_01` or `demo_pharmacist_01` using your local `DEMO_USER_PASSWORD`.
 
-Stop Vite with Ctrl+C and run `docker compose stop` from the root. Restart with `docker compose up -d` and `npm run dev` from the frontend folder. Compose preserves its named database volume when stopped.
+Stop Vite with **Ctrl+C**. From the project root run `docker compose stop`. Restart with `docker compose up -d` and rerun `npm run dev` in `frontend`. Stopping preserves the database volume.
 
-## Demonstration
+### Gemini configuration
 
-- **Reservations:** reserve an in-stock medicine, then choose **Buy** to sell its held quantity and open a receipt. **Release** frees a hold without selling it. A purchased reservation retains its receipt in history.
-- **POS and reporting:** cash and card record the payment type. Card selection does not process a card charge. Daman records the claim and the customer portion. Reservation purchases use the same pricing, prescription and stock rules as POS, and feed reports and stock prediction.
-- **Stock prediction and reordering:** use an owner account. Receive a sent order with an expiry date at least 15 calendar days after the current Beirut date. The earliest allowed date appears on the form.
-- **Medicine Finder:** searches shared network stock. A pharmacy owner can configure whether their stock is shared.
-- **Assistant:** select **Synthetic demonstration** and ask “Is Demo ADOL available right now, and what documented alternative could I pull from our shelves?” The setup command also prepares fictional linked families. Their stock and comparison evidence are for demonstration. Sourced catalog references and recorded pharmacist reviews are separate.
+Set your own `GEMINI_API_KEY` in the ignored root `.env` and run `docker compose up -d --force-recreate web` from the project root. Keep the key out of Git and the submission. Gemini requires internet access and available provider quota. Without a working key, the assistant uses its local lookup fallback. The core pharmacy workflows work independently of Gemini. See [assistant documentation](assistant/README.md).
 
-## Database and Gemini
+### Troubleshooting
 
-`docker compose up` applies migrations before Django starts. On an existing developer database, use a reviewed backup before applying migrations. The local assistant setup command is `docker compose exec web python manage.py setup_assistant_demo`, intended for demo databases. To rebuild relationships from already linked SKUs, preview `docker compose exec web python manage.py sync_inventory_candidates` and use `--apply` after reviewing the result. See [assistant/README.md](assistant/README.md).
+- **Docker unavailable** — Start Docker Desktop and wait until its engine is ready.
+- **Database connection or missing migrations** — Check `docker compose ps` and `docker compose logs --tail 80 web`. The password must match the existing named volume. Editing `.env` does not change an initialized database password. With a running stack, `docker compose exec web python manage.py migrate` applies pending migrations.
+- **Port already in use** — Stop the conflicting service or change the host-side mapping. For a conflict on `5433`, change `127.0.0.1:5433:5432` in Compose to an unused local port such as `127.0.0.1:5434:5432`. Keep the container-side port at `5432`. If changing the API port `8000`, update the frontend proxy target consistently. Open the URL Vite prints if its port changes.
+- **Demo login missing** — Check that the initial local startup had demo seeding enabled and used the password you configured. Check logs before taking further action.
+- **Frontend or assistant errors** — Run `npm ci` in `frontend`. For live Gemini, check the key, configured model, network, and quota.
 
-To enable live Gemini tool calls, set your own `GEMINI_API_KEY` in the ignored root `.env`, then recreate the web container with `docker compose up -d web`. The provider requires network access and available quota. Without a key, the assistant can use its local lookup path. Inventory, POS, reservations, prediction, reorder, and reports run independently of Gemini.
+## Architecture and checks
 
-## Troubleshooting and checks
+```text
+React / Vite → Django REST API → PostgreSQL
+Pharmacist question → Gemini tool request → validated Django retrieval
+                    → PostgreSQL facts and evidence → grounded response
+Render (Django, Gunicorn, built React assets) → Neon PostgreSQL
+```
 
-- Start Docker Desktop before running Compose. Use `docker compose ps` and `docker compose logs --tail 80 web` to inspect startup.
-- If PostgreSQL authentication fails, make sure the credentials match the named database volume. Editing `.env` does not change a password stored in an initialized database. Preserve existing volumes.
-- If port 8000, 5433, or 5173 is occupied, stop the service using it or use a separate environment with adjusted ports and API proxy settings.
-- For missing migrations, run `docker compose exec web python manage.py migrate`. If demo logins are missing, verify the initial setup flag and demo password in the web service environment.
-- For frontend dependency errors, rerun `npm ci` inside `frontend`. For Gemini errors, check the key, model, network and provider quota.
-- Backend tests run against a separate PostgreSQL test database with `docker compose exec web python manage.py test`. Run `node --test tests/*.test.mjs`, `npm run lint`, and `npm run build` from `frontend`.
+Django authorizes the assistant's retrieval tools and calculates availability from PostgreSQL, including expiry and reservations. Gemini interprets the question and helps present the retrieved facts. The [Render Blueprint](render.yaml) follows `demo-deployment`, and migrations run before Gunicorn starts. See the [deployment guide](deploy/README.md).
 
-## Live Deployed Demo
-
-- [PharmaLink hosted website](https://pharmalink-course-demo.onrender.com/)
-- [Django Admin](https://pharmalink-course-demo.onrender.com/admin/) requires an authorized account.
-
-The hosted demo follows the release on the deployment branch. The local setup above runs the version included with this submission.
-
-## Hosted deployment
-
-The repository's [Render blueprint](render.yaml) targets `demo-deployment`. [Dockerfile.render](Dockerfile.render) builds frontend assets and runs Django with Gunicorn and WhiteNoise on one Render web service. The hosted database is Neon PostgreSQL. Startup applies migrations, then runs the deployment bootstrap. The hosted environment uses runtime secrets and HTTPS. See [deploy/README.md](deploy/README.md) for the existing deployment configuration.
+Run backend tests against a separate PostgreSQL test database with `docker compose exec web python manage.py test`. From `frontend` run `node --test tests/*.test.mjs`, `npm run lint`, and `npm run build`.
