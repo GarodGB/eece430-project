@@ -3,6 +3,7 @@
 from datetime import date, timedelta
 
 from django.utils import timezone
+from inventory.shelf_life import intake_expiry_error
 
 from django.db import transaction
 from django.db.models import F, Max, Q, Sum
@@ -141,8 +142,9 @@ class ReceiveDeliverySerializer(serializers.Serializer):
     expiry_date = serializers.DateField()
 
     def validate_expiry_date(self, value):
-        if value < date.today():
-            raise serializers.ValidationError('Cannot receive an expired medicine batch.')
+        error = intake_expiry_error(value)
+        if error:
+            raise serializers.ValidationError(error)
         return value
 
 

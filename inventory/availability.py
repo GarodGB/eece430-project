@@ -1,4 +1,4 @@
-from datetime import date
+from django.utils import timezone
 
 from django.db.models import IntegerField, OuterRef, Subquery, Sum
 from django.db.models.functions import Coalesce
@@ -13,7 +13,7 @@ def with_availability(stocks):
 def with_stock_totals(queryset, pharmacy, medicine):
     valid = Stock.objects.filter(
         pharmacy_id=pharmacy, medicine_id=medicine,
-        expiry_date__gte=date.today(),
+        expiry_date__gte=timezone.localdate(),
     ).values('pharmacy_id', 'medicine_id').annotate(total=Sum('quantity')).values('total')
     held = MedicineReservation.objects.filter(
         pharmacy_id=pharmacy, medicine_id=medicine,

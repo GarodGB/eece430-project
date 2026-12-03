@@ -26,7 +26,7 @@ class MedicineReservationAdmin(admin.ModelAdmin):
     search_fields = ('customer_name', 'medicine__name')
     readonly_fields = ('pharmacy', 'medicine', 'quantity', 'customer_name',
                        'customer_phone', 'status', 'reserved_by', 'created_at',
-                       'released_by', 'released_at', 'request_key')
+                       'released_by', 'released_at', 'purchased_by', 'purchased_at', 'sale', 'request_key')
 
     def has_add_permission(self, request):
         return False

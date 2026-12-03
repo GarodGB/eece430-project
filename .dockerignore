@@ -1,4 +1,10 @@
 .env
+.env.*
+*.dump
+*.backup
+*.sql.gz
+*.log
+PharmaLink-EECE430-Final-Submission.zip
 .git
 .gitignore
 __pycache__/

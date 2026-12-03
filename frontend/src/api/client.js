@@ -109,6 +109,8 @@ export function createApi(accessToken, onExpired, refreshToken) {
     reservations: (signal) => list('/api/reservations/', { signal }),
     createReservation: (payload) => request('/api/reservations/', { method: 'POST', body: JSON.stringify(payload) }),
     releaseReservation: (id) => request(`/api/reservations/${encodeURIComponent(id)}/release/`, { method: 'POST' }),
+    buyReservation: (id, data) => request(`/api/reservations/${encodeURIComponent(id)}/checkout/`, { method: 'POST', body: JSON.stringify(data) }),
+    reservationReceipt: (id) => request(`/api/reservations/${encodeURIComponent(id)}/checkout/`),
     lowStockAlerts: (signal) => list('/api/alerts/low-stock/', { signal }),
     stockForecasts: (signal) => request('/api/prediction/forecasts/', { signal }),
     reorderSuppliers: (signal) => list('/api/reorder/suppliers/', { signal }),

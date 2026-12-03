@@ -6,6 +6,14 @@ const STATUS_LABELS = {
   received: 'Received',
 }
 
+function minimumExpiry() {
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: 'Asia/Beirut', year: 'numeric', month: 'numeric', day: 'numeric',
+  }).formatToParts(new Date())
+  const value = type => Number(parts.find(part => part.type === type).value)
+  return new Date(Date.UTC(value('year'), value('month') - 1, value('day') + 15)).toISOString().slice(0, 10)
+}
+
 function beirutDate(iso) {
   const timestamp = new Date(iso)
   if (Number.isNaN(timestamp.getTime())) return 'Date unavailable'
@@ -60,6 +68,10 @@ export default function PurchaseOrderHistory({ api, orders, suppliers, onUpdated
     const quantity = Number(deliveredQuantity)
     if (receiving && (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000 || !deliveredExpiry)) {
       setError('Enter a positive whole-number delivered quantity and the batch expiry date.')
+      return
+    }
+    if (receiving && deliveredExpiry < minimumExpiry()) {
+      setError(`New batches need at least 15 days of remaining shelf life. Earliest expiry is ${minimumExpiry()}.`)
       return
     }
     updating.current = true
@@ -149,7 +161,8 @@ export default function PurchaseOrderHistory({ api, orders, suppliers, onUpdated
                             <input type="number" min="1" max="1000000" step="1" required value={deliveredQuantity} disabled={savingId !== null} onChange={event => setDeliveredQuantity(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2" />
                           </label>
                           <label className="text-sm font-semibold text-amber-950">Received batch expiry date
-                            <input type="date" required value={deliveredExpiry} disabled={savingId !== null} onChange={event => setDeliveredExpiry(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2" />
+                            <input type="date" required min={minimumExpiry()} value={deliveredExpiry} disabled={savingId !== null} onChange={event => setDeliveredExpiry(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2" />
+                            <span className="mt-1 block text-xs font-normal">At least 15 days of shelf life. Earliest expiry {minimumExpiry()}.</span>
                           </label>
                           <p className="text-xs text-amber-950 sm:col-span-2">This closes the order and records the specified delivered quantity as a new stock batch. If the delivery was partial, verify the quantity before closing the order.</p>
                         </div>}

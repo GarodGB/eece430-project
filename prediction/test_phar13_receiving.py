@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 from django.test import TestCase
 from django.db.models import Sum
+from django.utils import timezone
 from rest_framework.test import APIClient
 from accounts.models import Pharmacy, User
 from inventory.models import Medicine, Stock
@@ -48,6 +49,24 @@ class ReceiveDeliveryTests(TestCase):
         self.assertEqual(Stock.objects.filter(pharmacy=self.pharmacy, medicine=self.medicine).count(), 2)
         self.assertEqual(Stock.objects.filter(pharmacy=self.pharmacy, medicine=self.medicine).aggregate(total=Sum('quantity'))['total'], 11)
         self.assertEqual(self.client.patch(self.url, self.payload(quantity=9), format='json').status_code, 409)
+
+    def test_intake_shelf_life_boundary(self):
+        self.client.force_authenticate(user=self.owner)
+        for days, expected in ((-1, 400), (14, 400), (15, 200), (16, 200)):
+            with self.subTest(days=days):
+                order = PurchaseOrder.objects.create(pharmacy=self.pharmacy, medicine=self.medicine,
+                                                     supplier=self.supplier, quantity=8, status='sent')
+                url = f'/api/reorder/orders/{order.pk}/'
+                expiry = (timezone.localdate() + timedelta(days=days)).isoformat()
+                before = Stock.objects.count()
+                payload = self.payload(expiry=expiry)
+                self.assertEqual(self.client.patch(url, payload, format='json').status_code, expected)
+                order.refresh_from_db()
+                self.assertEqual(order.status, 'received' if expected == 200 else 'sent')
+                self.assertEqual(Stock.objects.count(), before + int(expected == 200))
+                if expected == 200:
+                    self.assertEqual(self.client.patch(url, payload, format='json').status_code, 200)
+                    self.assertEqual(Stock.objects.count(), before + 1)
 
     def test_invalid_receipt_fields_do_not_change_stock_or_order(self):
         self.client.force_authenticate(user=self.owner)

@@ -81,8 +81,11 @@ class DemoDataRestartTests(TestCase):
         seed()
         today = date.today()
         pharmacy = Pharmacy.objects.order_by('id').first()
-        soon = Stock.objects.filter(pharmacy=pharmacy, expiry_date__gte=today,
-                                    expiry_date__lte=today + timedelta(days=30)).get()
+        # The seed also creates ordinary batches that can enter this window
+        # over time. Target the intentional short-dated fixture.
+        base_batch = Stock.objects.filter(pharmacy=pharmacy).order_by('pk').first()
+        soon = Stock.objects.get(pharmacy=pharmacy, medicine=base_batch.medicine,
+                                 expiry_date=today + timedelta(days=12), quantity=4)
         Stock.objects.filter(pk=soon.pk).update(expiry_date=today - timedelta(days=1))  # weeks go by
         seed()
         soon.refresh_from_db()

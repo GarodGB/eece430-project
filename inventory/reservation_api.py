@@ -1,5 +1,5 @@
 
-from datetime import date
+from collections.abc import Mapping
 
 from django.db import transaction
 from django.db.models import Sum
@@ -11,6 +11,8 @@ from rest_framework.response import Response
 from accounts.models import Pharmacy
 from accounts.permissions import IsPharmacyStaff
 from inventory.models import Medicine, MedicineReservation, Stock
+from sales.checkout import complete_sale
+from sales.serializers import SaleCreateSerializer, SaleSerializer
 
 
 class ReservationInput(serializers.Serializer):
@@ -55,6 +57,8 @@ class ReservationOutput(serializers.ModelSerializer):
             'medicine',
             'medicine_name',
             'medicine_barcode',
+            'unit_price',
+            'needs_prescription',
             'customer_name',
             'customer_phone',
             'quantity',
@@ -63,7 +67,14 @@ class ReservationOutput(serializers.ModelSerializer):
             'created_at',
             'released_by',
             'released_at',
+            'purchased_at',
+            'purchased_by',
+            'sale',
         )
+
+    unit_price = serializers.DecimalField(source='medicine.price', max_digits=10, decimal_places=2, read_only=True)
+    needs_prescription = serializers.BooleanField(source='medicine.needs_prescription', read_only=True)
+    purchased_by = serializers.CharField(source='purchased_by.username', read_only=True, default='')
 
 
 @api_view(['GET', 'POST'])
@@ -153,7 +164,7 @@ def reservations(request):
             Stock.objects.filter(
                 pharmacy_id=user.pharmacy_id,
                 medicine=medicine,
-                expiry_date__gte=date.today()
+                expiry_date__gte=timezone.localdate()
             )
             .aggregate(total=Sum('quantity'))['total'] or 0
         )
@@ -223,6 +234,8 @@ def release_reservation(request, reservation_id):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        if reservation.status == MedicineReservation.PURCHASED:
+            return Response({'detail': 'This reservation was purchased.'}, status=status.HTTP_409_CONFLICT)
         if reservation.status == MedicineReservation.ACTIVE:
             reservation.status = MedicineReservation.RELEASED
             reservation.released_at = timezone.now()
@@ -239,3 +252,37 @@ def release_reservation(request, reservation_id):
     return Response(
         ReservationOutput(reservation).data
     )
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsPharmacyStaff])
+def checkout_reservation(request, reservation_id):
+    user = request.user
+    with transaction.atomic():
+        Pharmacy.objects.select_for_update().get(pk=user.pharmacy_id)
+        reservation = MedicineReservation.objects.select_for_update().filter(
+            pk=reservation_id, pharmacy_id=user.pharmacy_id,
+        ).first()
+        if reservation is None:
+            return Response({'detail': 'Reservation not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if reservation.status == MedicineReservation.PURCHASED:
+            return Response(SaleSerializer(reservation.sale).data)
+        if request.method == 'GET' or reservation.status != MedicineReservation.ACTIVE:
+            return Response({'detail': 'This reservation is not eligible for checkout or has no receipt.'},
+                            status=status.HTTP_409_CONFLICT)
+
+        if not isinstance(request.data, Mapping):
+            raise serializers.ValidationError({'detail': 'Provide a checkout object.'})
+        payload = {key: request.data[key] for key in (
+            'payment_method', 'discount_percent', 'prescription_confirmed', 'daman_number',
+        ) if key in request.data}
+        payload['items'] = [{'barcode': reservation.medicine.barcode, 'quantity': reservation.quantity}]
+        serializer = SaleCreateSerializer(data=payload)
+        serializer.is_valid(raise_exception=True)
+        sale = complete_sale(user, serializer.validated_data, reservation_id=reservation.pk)
+        reservation.sale = sale
+        reservation.status = MedicineReservation.PURCHASED
+        reservation.purchased_at = timezone.now()
+        reservation.purchased_by = user
+        reservation.save(update_fields=['sale', 'status', 'purchased_at', 'purchased_by'])
+        return Response(SaleSerializer(sale).data, status=status.HTTP_201_CREATED)

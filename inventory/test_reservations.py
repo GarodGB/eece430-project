@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 from accounts.models import Pharmacy, User
 from inventory.models import Medicine, MedicineReservation, Stock
 from sales.models import Sale
+from prediction.models import DailySales
 
 
 class MedicineReservationTests(TestCase):
@@ -46,6 +47,43 @@ class MedicineReservationTests(TestCase):
         self.client.force_authenticate(user=None)
         self.assertEqual(self.client.get('/api/reservations/').status_code, 401)
         self.assertEqual(self.client.post('/api/reservations/', {}).status_code, 401)
+
+    def test_checkout_reuses_pos_and_only_consumes_its_hold(self):
+        held = self.reserve(4).data['id']
+        other = self.reserve(3).data['id']
+        url = f'/api/reservations/{held}/checkout/'
+        self.assertEqual(self.client.post(url, {'discount_percent': 99}, format='json').status_code, 400)
+        self.assertFalse(Sale.objects.exists())
+        response = self.client.post(url, {'discount_percent': 10, 'items': []}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['total'], '18.00')
+        self.assertEqual(response.data['items'][0]['quantity'], 4)
+        self.assertEqual(self.client.post(url, {}, format='json').data['id'], response.data['id'])
+        self.assertEqual(self.client.get(url).data['id'], response.data['id'])
+        self.assertEqual(self.client.post(f'/api/reservations/{held}/release/').status_code, 409)
+        self.stock.refresh_from_db()
+        self.assertEqual(self.stock.quantity, 6)
+        self.assertEqual(MedicineReservation.objects.get(pk=other).status, 'active')
+        self.assertEqual(DailySales.objects.get(pharmacy=self.p1, medicine=self.med).quantity_sold, 4)
+        self.assertEqual(Sale.objects.count(), 1)
+        self.assertEqual(self.sell(4).status_code, 400)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_checkout_rejects_missing_prescription_invalid_insurance_and_expired_batches(self):
+        held = self.reserve(4).data['id']
+        url = f'/api/reservations/{held}/checkout/'
+        self.med.needs_prescription = True
+        self.med.save(update_fields=['needs_prescription'])
+        self.assertEqual(self.client.post(url, {}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(url, {'payment_method': 'insurance'}, format='json').status_code, 400)
+        self.stock.expiry_date = date.today() - timedelta(days=2)
+        self.stock.save(update_fields=['expiry_date'])
+        self.assertEqual(self.client.post(url, {'prescription_confirmed': True}, format='json').status_code, 400)
+        self.assertFalse(Sale.objects.exists())
+        self.assertEqual(MedicineReservation.objects.get(pk=held).status, 'active')
+        self.client.post(f'/api/reservations/{held}/release/')
+        self.assertEqual(self.client.post(url, {}, format='json').status_code, 409)
 
     def test_reservation_records_customer_and_pharmacist(self):
         response = self.reserve(3, customer_phone='03123456')

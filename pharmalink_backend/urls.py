@@ -13,7 +13,7 @@ from assistant.views import catalog_product, catalog_search
 from finder.views import nearby_availability
 from insurance.views import daman_overview, daman_statement_detail, daman_statements, mark_statement_paid
 from inventory.views import MedicineSearchView, MyStockView, POSMedicineSearchView
-from inventory.reservation_api import reservations, release_reservation
+from inventory.reservation_api import checkout_reservation, reservations, release_reservation
 from reports.views import weekly_report
 from sales.views import create_sale
 
@@ -39,6 +39,7 @@ urlpatterns = [
     path('api/stock/', MyStockView.as_view()),
     path('api/reservations/', reservations),
     path('api/reservations/<int:reservation_id>/release/', release_reservation),
+    path('api/reservations/<int:reservation_id>/checkout/', checkout_reservation),
     path('api/sales/', create_sale),
     path('api/finder/', nearby_availability),
     path('api/reports/weekly/', weekly_report),

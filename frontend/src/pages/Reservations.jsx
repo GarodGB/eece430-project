@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import ReceiptModal from './ReceiptModal'
+import ReservationCheckout from './ReservationCheckout'
 
 const formatDate = (value) =>
   value ? new Intl.DateTimeFormat('en-GB', {
@@ -19,6 +21,9 @@ export default function Reservations({ api, user, onChanged }) {
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [filter, setFilter] = useState('active')
+  const [checkout, setCheckout] = useState(null)
+  const [receipt, setReceipt] = useState(null)
+  const buying = useRef(false)
   const attempt = useRef(null)
 
   const refresh = useCallback(async (signal) => {
@@ -114,6 +119,26 @@ export default function Reservations({ api, user, onChanged }) {
     } finally { setWorking(false) }
   }
 
+  async function purchase(payload) {
+    if (buying.current) return
+    buying.current = true
+    setWorking(true); setError(''); setNotice('')
+    try {
+      const sale = await api.buyReservation(checkout.id, payload)
+      setReceipt(sale); setCheckout(null); setFilter('purchased')
+      setNotice(`Reservation purchased. Sale #${sale.id} completed.`)
+      try { await refresh(); await onChanged?.() }
+      catch { setError('Sale completed. Click Refresh to reload reservation and stock data.') }
+    } catch (failure) {
+      setError(`${failure.message} You can retry this reservation without creating another sale.`)
+    } finally { setWorking(false); buying.current = false }
+  }
+
+  async function viewReceipt(id) {
+    try { setReceipt(await api.reservationReceipt(id)) }
+    catch (failure) { setError(failure.message) }
+  }
+
   return <section className="space-y-6">
     <div className="rounded-3xl bg-white p-5 lg:p-7">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -121,7 +146,7 @@ export default function Reservations({ api, user, onChanged }) {
           <h1 className="text-3xl font-semibold text-[#142440]">Medicine Reservations</h1>
           <p className="mt-2 text-sm text-[#6A7C94]">
             Reserve medicine for a specific customer at {user.pharmacy_name || 'your pharmacy'}.
-            Reserved units are blocked from normal checkout until released.
+            Reserved units are held for the customer until purchased or released.
           </p>
         </div>
         <button type="button" onClick={refreshNow} disabled={loading || working}
@@ -130,8 +155,7 @@ export default function Reservations({ api, user, onChanged }) {
         </button>
       </div>
       <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        Reservations do not take payment or change physical stock. To sell a held item,
-        first release the reservation, then use Point of Sale. Never reserve expired stock.
+        Use Buy when the customer collects the medicine, or Release to free the hold without a sale.
       </div>
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
       {notice && <p role="status" className="mt-4 rounded-xl bg-teal-50 p-4 text-sm text-teal-800">{notice}</p>}
@@ -196,7 +220,7 @@ export default function Reservations({ api, user, onChanged }) {
           <p className="mt-1 text-sm text-slate-500">{active.length} active reservation(s)</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {['active', 'released', 'all'].map(status => (
+          {['active', 'released', 'purchased', 'all'].map(status => (
             <button key={status} type="button" onClick={() => setFilter(status)}
               className={`rounded-lg px-4 py-2 text-sm capitalize ${filter === status
                 ? 'bg-teal-100 font-semibold text-teal-900'
@@ -218,19 +242,27 @@ export default function Reservations({ api, user, onChanged }) {
             <td className="px-4 py-3">{r.reserved_by}<div className="text-xs text-slate-500">{formatDate(r.created_at)}</div></td>
             <td className="px-4 py-3">{r.status === 'active'
               ? <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">Reserved</span>
-              : <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">Released</span>}
+              : <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">{r.status === 'purchased' ? 'Purchased' : 'Released'}</span>}
+              {r.status === 'purchased' && <div className="mt-1 text-xs text-slate-500">by {r.purchased_by} · {formatDate(r.purchased_at)}</div>}
               {r.status === 'released' && <div className="mt-1 text-xs text-slate-500">by {r.released_by} · {formatDate(r.released_at)}</div>}
             </td>
             <td className="px-4 py-3">{r.status === 'active'
-              ? <button type="button" disabled={working} onClick={() => release(r)}
+              ? <div className="flex gap-2"><button type="button" disabled={working} onClick={() => { setError(''); setCheckout(r) }}
+                  className="rounded-lg bg-teal-700 px-3 py-2 font-semibold text-white">Buy</button>
+                <button type="button" disabled={working} onClick={() => release(r)}
                   className="rounded-lg border border-red-500 px-3 py-2 font-semibold text-red-700 disabled:opacity-50">
                   Release
-                </button> : '—'}</td>
+                </button></div> : r.status === 'purchased'
+                ? <button type="button" onClick={() => viewReceipt(r.id)} className="font-semibold text-teal-800">Receipt</button> : '—'}</td>
           </tr>)}
           {!visible.length && <tr><td colSpan={7} className="px-4 py-7 text-center text-slate-500">No reservations in this view.</td></tr>}
           </tbody>
         </table>
       </div>
     </div>
+    {checkout && <ReservationCheckout reservation={checkout} working={working} serverError={error}
+      onClose={() => setCheckout(null)} onConfirm={purchase} />}
+    {receipt && <ReceiptModal sale={receipt} pharmacyName={user.pharmacy_name} username={user.username}
+      onClose={() => setReceipt(null)} />}
   </section>
 }
