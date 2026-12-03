@@ -52,6 +52,13 @@ To enable live Gemini tool calls, set your own `GEMINI_API_KEY` in the ignored r
 - For frontend dependency errors, rerun `npm ci` inside `frontend`. For Gemini errors, check the key, model, network and provider quota.
 - Backend tests run against a separate PostgreSQL test database with `docker compose exec web python manage.py test`. Run `node --test tests/*.test.mjs`, `npm run lint`, and `npm run build` from `frontend`.
 
-## Hosted demo
+## Live Deployed Demo
+
+- [PharmaLink hosted website](https://pharmalink-course-demo.onrender.com/)
+- [Django Admin](https://pharmalink-course-demo.onrender.com/admin/) requires an authorized account.
+
+The hosted demo follows the release on the deployment branch. The local setup above runs the version included with this submission.
+
+## Hosted deployment
 
 The repository's [Render blueprint](render.yaml) targets `demo-deployment`. [Dockerfile.render](Dockerfile.render) builds frontend assets and runs Django with Gunicorn and WhiteNoise on one Render web service. The hosted database is Neon PostgreSQL. Startup applies migrations, then runs the deployment bootstrap. The hosted environment uses runtime secrets and HTTPS. See [deploy/README.md](deploy/README.md) for the existing deployment configuration.

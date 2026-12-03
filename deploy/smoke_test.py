@@ -3,6 +3,7 @@ import os
 import runpy
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault('DJANGO_SECRET_KEY', 'smoke-test-only-secret-' * 4)
@@ -24,7 +25,9 @@ call_command('migrate', verbosity=0)
 runpy.run_path('deploy/bootstrap.py')
 User = get_user_model()
 count = User.objects.count()
-runpy.run_path('deploy/bootstrap.py')
+with patch('django.core.management.call_command') as seed_command:
+    runpy.run_path('deploy/bootstrap.py')
+    seed_command.assert_not_called()
 assert User.objects.count() == count, 'Bootstrap must be idempotent'
 client = Client(HTTP_HOST='localhost')
 for path in ['/', '/?page=Inventory', '/admin/login/', '/static/admin/css/base.css', '/healthz/']:

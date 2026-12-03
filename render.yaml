@@ -13,7 +13,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: SEED_DEMO_DATA
-        value: "true"
+        value: "false"
       - key: DEMO_USER_PASSWORD
         sync: false
       - key: DJANGO_SUPERUSER_USERNAME
